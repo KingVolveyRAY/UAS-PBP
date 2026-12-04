@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum Category {
+  JURNAL
+  SKRIPSI
+  PENELITIAN
+  ARTIKEL
+  LAPORAN
+}
+
+model User {
+  id           String          @id @default(cuid())
+  name         String
+  email        String          @unique
+  passwordHash String
+  role         Role            @default(USER)
+  programStudi String?
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  documents    Document[]
+  bookmarks    Bookmark[]
+  ratings      Rating[]
+  comments     Comment[]
+  accessLogs   AccessHistory[]
+}
+
+model Document {
+  id            String          @id @default(cuid())
+  title         String
+  authors       String
+  year          Int
+  abstract      String
+  keywords      String
+  category      Category
+  programStudi  String
+  fileName      String
+  filePath      String
+  fileSize      Int
+  viewCount     Int             @default(0)
+  downloadCount Int             @default(0)
+  uploaderId    String
+  uploader      User            @relation(fields: [uploaderId], references: [id], onDelete: Cascade)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  bookmarks     Bookmark[]
+  ratings       Rating[]
+  comments      Comment[]
+  accessLogs    AccessHistory[]
+
+  @@index([category])
+  @@index([programStudi])
+  @@index([year])
+  @@index([createdAt])
+}
+
+model Bookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  documentId String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentId])
+}
+
+model Rating {
+  id         String   @id @default(cuid())
+  value      Int
+  userId     String
+  documentId String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentId])
+}
+
+model Comment {
+  id         String   @id @default(cuid())
+  content    String
+  userId     String
+  documentId String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId, createdAt])
+}
+
+model AccessHistory {
+  id         String   @id @default(cuid())
+  userId     String
+  documentId String
+  action     String   @default("VIEW")
+  accessedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, accessedAt])
+}

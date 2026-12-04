@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --md-surface: #faf9f5;
+  --md-surface-low: #f3f2ec;
+  --md-surface-container: #ecebe3;
+  --md-surface-high: #e4e3d9;
+  --md-surface-highest: #dcdad0;
+
+  --md-primary: #355e4b;
+  --md-on-primary: #ffffff;
+  --md-primary-container: #cbead7;
+  --md-on-primary-container: #0e3021;
+
+  --md-secondary: #526258;
+  --md-on-secondary: #ffffff;
+  --md-secondary-container: #d5e7da;
+  --md-on-secondary-container: #111f17;
+
+  --md-tertiary: #9a4d35;
+  --md-on-tertiary: #ffffff;
+  --md-tertiary-container: #ffdbd0;
+  --md-on-tertiary-container: #3b1004;
+
+  --md-on-surface: #191c19;
+  --md-on-surface-variant: #424843;
+  --md-outline: #737872;
+  --md-outline-variant: #c3c8c0;
+
+  --md-error: #ba1a1a;
+  --md-on-error: #ffffff;
+  --md-error-container: #ffdad6;
+  --md-on-error-container: #410002;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --md-surface: #111411;
+  --md-surface-low: #191c19;
+  --md-surface-container: #1e211e;
+  --md-surface-high: #282c28;
+  --md-surface-highest: #333733;
+
+  --md-primary: #9cd1b5;
+  --md-on-primary: #023823;
+  --md-primary-container: #1c4634;
+  --md-on-primary-container: #cbead7;
+
+  --md-secondary: #b9cbbf;
+  --md-on-secondary: #24342b;
+  --md-secondary-container: #3b4b41;
+  --md-on-secondary-container: #d5e7da;
+
+  --md-tertiary: #f7b49e;
+  --md-on-tertiary: #581f0e;
+  --md-tertiary-container: #7a3621;
+  --md-on-tertiary-container: #ffdbd0;
+
+  --md-on-surface: #e2e3de;
+  --md-on-surface-variant: #c3c8c0;
+  --md-outline: #8d928b;
+  --md-outline-variant: #424843;
+
+  --md-error: #ffb4ab;
+  --md-on-error: #690005;
+  --md-error-container: #93000a;
+  --md-on-error-container: #ffdad6;
+}
+
+@theme inline {
+  --color-surface: var(--md-surface);
+  --color-surface-low: var(--md-surface-low);
+  --color-surface-container: var(--md-surface-container);
+  --color-surface-high: var(--md-surface-high);
+  --color-surface-highest: var(--md-surface-highest);
+  --color-primary: var(--md-primary);
+  --color-on-primary: var(--md-on-primary);
+  --color-primary-container: var(--md-primary-container);
+  --color-on-primary-container: var(--md-on-primary-container);
+  --color-secondary: var(--md-secondary);
+  --color-on-secondary: var(--md-on-secondary);
+  --color-secondary-container: var(--md-secondary-container);
+  --color-on-secondary-container: var(--md-on-secondary-container);
+  --color-tertiary: var(--md-tertiary);
+  --color-on-tertiary: var(--md-on-tertiary);
+  --color-tertiary-container: var(--md-tertiary-container);
+  --color-on-tertiary-container: var(--md-on-tertiary-container);
+  --color-on-surface: var(--md-on-surface);
+  --color-on-surface-variant: var(--md-on-surface-variant);
+  --color-outline: var(--md-outline);
+  --color-outline-variant: var(--md-outline-variant);
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html,
+body {
+  background-color: var(--md-surface);
+  color: var(--md-on-surface);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+/* Visible keyboard focus indicator across all interactive controls (WCAG / R-32) */
+:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+/* Material You tactile elevation helpers */
+.md-elevation-1 {
+  box-shadow: 0 1px 2px rgba(25, 28, 25, 0.08), 0 1px 3px 1px rgba(25, 28, 25, 0.05);
+}
+
+[data-theme="dark"] .md-elevation-1 {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.md-elevation-2 {
+  box-shadow: 0 4px 12px rgba(25, 28, 25, 0.1), 0 2px 4px rgba(25, 28, 25, 0.06);
+}
+
+[data-theme="dark"] .md-elevation-2 {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Custom thin archival scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--md-surface-low);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--md-outline-variant);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--md-outline);
+}
