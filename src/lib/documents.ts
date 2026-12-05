@@ -1,12 +1,30 @@
+import fsSync from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { Category, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { DOCUMENT_CATEGORIES, FST_PROGRAMS, PAGE_SIZE_DEFAULT } from "./constants";
 
-export const UPLOAD_ROOT = path.resolve(process.cwd(), "storage", "uploads");
+export const BUNDLED_UPLOAD_ROOT = path.resolve(
+  /*turbopackIgnore: true*/ process.cwd(),
+  "storage",
+  "uploads"
+);
 export const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB
+
+function getWritableUploadRoot(): string {
+  if (process.env.VERCEL === "1") {
+    return path.join(os.tmpdir(), "fst-repo-uploads");
+  }
+  try {
+    fsSync.accessSync(BUNDLED_UPLOAD_ROOT, fsSync.constants.W_OK);
+    return BUNDLED_UPLOAD_ROOT;
+  } catch {
+    return path.join(os.tmpdir(), "fst-repo-uploads");
+  }
+}
 
 export function isValidCategory(value: string): value is Category {
   return (DOCUMENT_CATEGORIES as readonly string[]).includes(value);
@@ -16,7 +34,7 @@ export function isValidProgram(value: string): boolean {
   return (FST_PROGRAMS as readonly string[]).includes(value);
 }
 
-export function sanitizeUploadPath(relativeFilePath: string): string | null {
+function extractSafeFileName(relativeFilePath: string): string | null {
   const normalized = relativeFilePath.replace(/\\/g, "/");
   if (!normalized.startsWith("storage/uploads/") || normalized.includes("..")) {
     return null;
@@ -25,7 +43,24 @@ export function sanitizeUploadPath(relativeFilePath: string): string | null {
   if (!fileName || fileName.includes("/")) {
     return null;
   }
-  return path.join(/*turbopackIgnore: true*/ UPLOAD_ROOT, fileName);
+  return fileName;
+}
+
+export function sanitizeUploadPath(relativeFilePath: string): string | null {
+  const fileName = extractSafeFileName(relativeFilePath);
+  if (!fileName) return null;
+
+  const writableCandidate = path.join(/*turbopackIgnore: true*/ getWritableUploadRoot(), fileName);
+  if (fsSync.existsSync(/*turbopackIgnore: true*/ writableCandidate)) {
+    return writableCandidate;
+  }
+
+  const bundledCandidate = path.join(/*turbopackIgnore: true*/ BUNDLED_UPLOAD_ROOT, fileName);
+  if (fsSync.existsSync(/*turbopackIgnore: true*/ bundledCandidate)) {
+    return bundledCandidate;
+  }
+
+  return writableCandidate;
 }
 
 export async function savePdfFile(file: File): Promise<{
@@ -49,7 +84,8 @@ export async function savePdfFile(file: File): Promise<{
     throw new Error("INVALID_PDF_SIGNATURE");
   }
 
-  await fs.mkdir(UPLOAD_ROOT, { recursive: true });
+  const uploadRoot = getWritableUploadRoot();
+  await fs.mkdir(uploadRoot, { recursive: true });
 
   const safeBase = path
     .basename(file.name, path.extname(file.name))
@@ -60,7 +96,7 @@ export async function savePdfFile(file: File): Promise<{
 
   const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${safeBase}.pdf`;
   const relativePath = `storage/uploads/${uniqueName}`;
-  const fullPath = path.join(UPLOAD_ROOT, uniqueName);
+  const fullPath = path.join(uploadRoot, uniqueName);
 
   await fs.writeFile(fullPath, buffer);
 
@@ -72,12 +108,13 @@ export async function savePdfFile(file: File): Promise<{
 }
 
 export async function removeStoredPdf(relativeFilePath: string): Promise<void> {
-  const safePath = sanitizeUploadPath(relativeFilePath);
-  if (!safePath) return;
+  const fileName = extractSafeFileName(relativeFilePath);
+  if (!fileName) return;
+  const writableTarget = path.join(/*turbopackIgnore: true*/ getWritableUploadRoot(), fileName);
   try {
-    await fs.unlink(safePath);
+    await fs.unlink(writableTarget);
   } catch {
-    // Ignore missing file on disk during cleanup
+    // Ignore missing or read-only bundled file during cleanup
   }
 }
 

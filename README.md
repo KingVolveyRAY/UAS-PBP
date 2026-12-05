@@ -115,6 +115,9 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
    npm run start
    ```
 
+7. **Catatan Deployment Vercel**
+   Konfigurasi `next.config.ts` (`outputFileTracingIncludes`) dan `prisma/schema.prisma` (`binaryTargets = ["native", "rhel-openssl-3.0.x"]`) menyertakan `prisma/dev.db` serta `storage/uploads/*.pdf` ke dalam *Serverless Function*. Saat berjalan pada filesystem *read-only* seperti Vercel (`VERCEL=1`), `src/lib/prisma.ts` dan `src/lib/documents.ts` menyalin basis data ke `/tmp` agar seluruh fitur dapat dicoba secara langsung (bersifat *ephemeral* antar *cold start* apabila belum memakai basis data eksternal melalui `DATABASE_URL`).
+
 ---
 
 ## Akun Pengujian Bawaan
