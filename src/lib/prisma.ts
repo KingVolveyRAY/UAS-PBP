@@ -17,10 +17,7 @@ function isDirectoryWritable(dirPath: string): boolean {
 }
 
 function resolveDatasourceUrl(): string {
-  if (process.env.DATABASE_URL && !process.env.DATABASE_URL.startsWith("file:./")) {
-    return process.env.DATABASE_URL;
-  }
-
+  const envUrl = process.env.DATABASE_URL?.trim();
   const localPrismaDir = path.join(/*turbopackIgnore: true*/ process.cwd(), "prisma");
   const bundledDb = path.join(localPrismaDir, "dev.db");
 
@@ -32,7 +29,14 @@ function resolveDatasourceUrl(): string {
     if (!fs.existsSync(tmpDb) && fs.existsSync(bundledDb)) {
       fs.copyFileSync(bundledDb, tmpDb);
     }
+    if (envUrl && envUrl.startsWith("file:/tmp/")) {
+      return envUrl;
+    }
     return `file:${tmpDb}`;
+  }
+
+  if (envUrl && envUrl.startsWith("file:") && !envUrl.startsWith("file:./")) {
+    return envUrl;
   }
 
   return `file:${bundledDb}`;
