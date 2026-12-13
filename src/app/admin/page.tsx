@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { useApp } from "@/components/AppProvider";
 import { WordRevealHeading } from "@/components/WordRevealHeading";
 import { TeamFooter } from "@/components/TeamFooter";
-import { ShieldIcon } from "@/components/Icons";
+import { RefreshIcon, SearchIcon, ShieldIcon } from "@/components/Icons";
 
 interface AdminUserRow {
   id: string;
@@ -21,37 +22,54 @@ interface AdminUserRow {
   };
 }
 
+const SPRING_SNAPPY = { type: "spring" as const, stiffness: 360, damping: 28 };
+
 export default function AdminPage() {
-  const { user, t } = useApp();
+  const { locale, user, t } = useApp();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(Boolean(user && user.role === "ADMIN"));
+  const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!user || user.role !== "ADMIN") return;
-    let cancelled = false;
-    fetch("/api/admin/users", { cache: "no-store" })
-      .then((res) => {
+  const loadUsers = useCallback(
+    async (silent = false) => {
+      if (!user || user.role !== "ADMIN") return;
+      if (silent) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const res = await fetch(`/api/admin/users?t=${Date.now()}`, {
+          cache: "no-store",
+        });
         if (!res.ok) throw new Error("Failed");
-        return res.json() as Promise<{ users: AdminUserRow[] }>;
-      })
-      .then((json) => {
-        if (!cancelled) {
-          setUsers(json.users);
-          setError(null);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError(t.states.errorTitle);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, t.states.errorTitle]);
+        const json = (await res.json()) as { users: AdminUserRow[] };
+        setUsers(json.users);
+        setError(null);
+      } catch {
+        setError(t.states.errorTitle);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [user, t.states.errorTitle]
+  );
+
+  useEffect(() => {
+    void loadUsers(false);
+  }, [loadUsers]);
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.programStudi || "").toLowerCase().includes(q)
+    );
+  }, [users, search]);
 
   async function updateUserAccess(
     userId: string,
@@ -83,7 +101,7 @@ export default function AdminPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--md-primary)] mb-2">
               <ShieldIcon className="w-4 h-4" />
-              <span>RBAC Admin</span>
+              <span>RBAC Admin &middot; Neon Postgres Live</span>
             </div>
             <WordRevealHeading
               as="h1"
@@ -97,12 +115,26 @@ export default function AdminPage() {
           </div>
 
           {user?.role === "ADMIN" ? (
-            <Link
-              href="/manage"
-              className="self-start inline-flex items-center min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold"
-            >
-              {t.nav.manage}
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+              <motion.button
+                type="button"
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                transition={SPRING_SNAPPY}
+                onClick={() => void loadUsers(true)}
+                disabled={refreshing}
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-sm font-semibold text-[var(--md-on-surface)] transition-[background-color,border-color] duration-200 cursor-pointer"
+              >
+                <RefreshIcon className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+                <span>{locale === "id" ? "Sinkronkan" : "Sync Users"}</span>
+              </motion.button>
+              <Link
+                href="/manage"
+                className="inline-flex items-center min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold md-elevation-1"
+              >
+                {t.nav.manage}
+              </Link>
+            </div>
           ) : null}
         </header>
 
@@ -130,6 +162,28 @@ export default function AdminPage() {
           </div>
         ) : (
           <section className="flex flex-col gap-4">
+            {/* Search & Live Summary Bar */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[22px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 p-3.5 sm:px-5">
+              <div className="flex items-center gap-2.5 flex-1">
+                <SearchIcon className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder={
+                    locale === "id"
+                      ? "Cari akun berdasarkan nama, email, atau prodi..."
+                      : "Filter accounts by name, email, or study program..."
+                  }
+                  className="w-full min-h-[40px] bg-transparent text-sm text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/75 focus:outline-none"
+                />
+              </div>
+              <div className="font-mono text-xs font-semibold px-3 py-1.5 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] self-start sm:self-auto shrink-0">
+                {filteredUsers.length} / {users.length}{" "}
+                {locale === "id" ? "akun terdaftar" : "accounts"}
+              </div>
+            </div>
+
             {error ? (
               <div
                 role="alert"
@@ -141,10 +195,13 @@ export default function AdminPage() {
 
             {/* Mobile Card View (< md) */}
             <div className="grid grid-cols-1 gap-3 md:hidden">
-              {users.map((row) => (
-                <div
+              {filteredUsers.map((row, idx) => (
+                <motion.div
                   key={row.id}
-                  className="rounded-[20px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 p-4 flex flex-col gap-3"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...SPRING_SNAPPY, delay: Math.min(idx * 0.04, 0.2) }}
+                  className="rounded-[20px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 p-4 flex flex-col gap-3 md-elevation-1"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -198,12 +255,12 @@ export default function AdminPage() {
                       {row.isActive ? t.admin.suspend : t.admin.activate}
                     </button>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
 
             {/* Tablet & Desktop Table View (md+) */}
-            <div className="hidden md:block rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 overflow-hidden">
+            <div className="hidden md:block rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 overflow-hidden md-elevation-1">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -216,8 +273,11 @@ export default function AdminPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--md-outline-variant)]/50 text-sm">
-                    {users.map((row) => (
-                      <tr key={row.id} className="hover:bg-[var(--md-surface-container)]/50">
+                    {filteredUsers.map((row) => (
+                      <tr
+                        key={row.id}
+                        className="hover:bg-[var(--md-surface-container)]/60 transition-[background-color] duration-150"
+                      >
                         <td className="py-3.5 px-5">
                           <div className="font-semibold text-[var(--md-on-surface)]">
                             {row.name}
@@ -251,30 +311,34 @@ export default function AdminPage() {
                         </td>
                         <td className="py-3.5 px-5 text-right">
                           <div className="inline-flex items-center gap-2">
-                            <button
+                            <motion.button
                               type="button"
+                              whileTap={{ scale: 0.96 }}
+                              transition={SPRING_SNAPPY}
                               disabled={busyId === row.id || row.id === user.id}
                               onClick={() =>
                                 updateUserAccess(row.id, {
                                   role: row.role === "ADMIN" ? "USER" : "ADMIN",
                                 })
                               }
-                              className="min-h-[40px] px-3.5 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                              className="min-h-[40px] px-3.5 rounded-full bg-[var(--md-secondary-container)] hover:bg-[var(--md-primary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold disabled:opacity-40 transition-[background-color] duration-150 cursor-pointer"
                             >
                               {row.role === "ADMIN"
                                 ? t.admin.makeUser
                                 : t.admin.makeAdmin}
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
                               type="button"
+                              whileTap={{ scale: 0.96 }}
+                              transition={SPRING_SNAPPY}
                               disabled={busyId === row.id || row.id === user.id}
                               onClick={() =>
                                 updateUserAccess(row.id, { isActive: !row.isActive })
                               }
-                              className="min-h-[40px] px-3.5 rounded-full border border-[var(--md-outline-variant)] bg-[var(--md-surface)] hover:bg-[var(--md-surface-container)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                              className="min-h-[40px] px-3.5 rounded-full border border-[var(--md-outline-variant)] bg-[var(--md-surface)] hover:bg-[var(--md-surface-container)] text-xs font-semibold disabled:opacity-40 transition-[background-color] duration-150 cursor-pointer"
                             >
                               {row.isActive ? t.admin.suspend : t.admin.activate}
-                            </button>
+                            </motion.button>
                           </div>
                         </td>
                       </tr>

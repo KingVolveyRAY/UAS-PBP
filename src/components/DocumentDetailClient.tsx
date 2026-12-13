@@ -3,14 +3,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import type { DocumentCategory } from "@/lib/constants";
 import { CATEGORY_LABELS, PRODI_LABELS } from "@/lib/i18n";
 import { formatDate, formatDateTime, formatFileSize } from "@/lib/format";
 import { useApp } from "./AppProvider";
 import { WordRevealHeading } from "./WordRevealHeading";
+import { DrivePdfViewer } from "./DrivePdfViewer";
 import { TeamFooter } from "./TeamFooter";
-import { BookmarkIcon, DownloadIcon, PdfIcon, RatingStarIcon } from "./Icons";
+import { BookmarkIcon, DownloadIcon, RatingStarIcon } from "./Icons";
 
 export interface DocumentDetailData {
   id: string;
@@ -47,6 +48,8 @@ export interface DocumentDetailData {
     };
   }>;
 }
+
+const SPRING_SNAPPY = { type: "spring" as const, stiffness: 360, damping: 28 };
 
 export function DocumentDetailClient({
   initialDocument,
@@ -205,7 +208,7 @@ export function DocumentDetailClient({
         <div className="mb-6">
           <Link
             href="/"
-            className="inline-flex items-center min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] text-sm font-medium text-[var(--md-on-surface)] transition-colors"
+            className="inline-flex items-center min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] text-sm font-medium text-[var(--md-on-surface)] transition-[background-color] duration-200"
           >
             &larr; {t.detail.backToCatalog}
           </Link>
@@ -237,55 +240,33 @@ export function DocumentDetailClient({
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          {/* Left Main Column: PDF Reader & Abstract */}
+          {/* Left Main Column: Google Drive-Style PDF Reader & Abstract */}
           <div className="lg:col-span-8 flex flex-col gap-6">
             <motion.section
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 overflow-hidden"
+              transition={SPRING_SNAPPY}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[var(--md-surface-high)] border-b border-[var(--md-outline-variant)]/70">
-                <div className="flex items-center gap-2 min-w-0">
-                  <PdfIcon className="w-5 h-5 text-[var(--md-primary)] shrink-0" />
-                  <span className="text-sm font-semibold text-[var(--md-on-surface)] truncate">
-                    {t.detail.previewTitle}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href={`/api/documents/${doc.id}/file`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center min-h-[40px] px-3.5 rounded-full bg-[var(--md-surface)] hover:bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)] text-xs font-semibold text-[var(--md-on-surface)] transition-colors"
-                  >
-                    {t.detail.openNewTab}
-                  </a>
-                  <a
-                    href={`/api/documents/${doc.id}/file?download=1`}
-                    onClick={() =>
-                      setDoc((prev) => ({ ...prev, downloadCount: prev.downloadCount + 1 }))
-                    }
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold hover:opacity-92 transition-opacity"
-                  >
-                    <DownloadIcon className="w-4 h-4" />
-                    <span>{t.detail.downloadPdf}</span>
-                  </a>
-                </div>
-              </div>
-
-              <div className="bg-[var(--md-surface-low)] p-2 sm:p-3">
-                <iframe
-                  src={`/api/documents/${doc.id}/file#view=FitH`}
-                  title={`${t.detail.previewTitle}: ${doc.title}`}
-                  className="w-full h-[460px] sm:h-[640px] rounded-2xl border border-[var(--md-outline-variant)]/60 bg-white"
-                />
-              </div>
+              <DrivePdfViewer
+                fileUrl={`/api/documents/${doc.id}/file`}
+                downloadUrl={`/api/documents/${doc.id}/file?download=1`}
+                title={doc.title}
+                fileName={doc.fileName}
+                locale={locale}
+                onDownloadClick={() =>
+                  setDoc((prev) => ({ ...prev, downloadCount: prev.downloadCount + 1 }))
+                }
+              />
             </motion.section>
 
             {/* Abstract & Keywords */}
-            <section className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6">
+            <motion.section
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={SPRING_SNAPPY}
+              className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1"
+            >
               <h2 className="font-serif text-2xl font-semibold text-[var(--md-on-surface)] mb-3">
                 {t.detail.abstract}
               </h2>
@@ -308,10 +289,10 @@ export function DocumentDetailClient({
                   ))}
                 </div>
               </div>
-            </section>
+            </motion.section>
 
             {/* Reader Comments */}
-            <section className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6">
+            <section className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1">
               <h2 className="font-serif text-2xl font-semibold text-[var(--md-on-surface)] mb-4">
                 {t.detail.commentsTitle} ({doc.comments.length})
               </h2>
@@ -335,13 +316,16 @@ export function DocumentDetailClient({
                     </p>
                   ) : null}
                   <div className="flex justify-end">
-                    <button
+                    <motion.button
                       type="submit"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.96 }}
+                      transition={SPRING_SNAPPY}
                       disabled={commentBusy}
-                      className="min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 disabled:opacity-50 transition-opacity cursor-pointer"
+                      className="min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold disabled:opacity-50 md-elevation-1 cursor-pointer"
                     >
                       {t.detail.sendComment}
-                    </button>
+                    </motion.button>
                   </div>
                 </form>
               ) : (
@@ -364,44 +348,50 @@ export function DocumentDetailClient({
                 </p>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {doc.comments.map((comment) => {
-                    const canDelete =
-                      user && (user.id === comment.user.id || user.role === "ADMIN");
-                    return (
-                      <div
-                        key={comment.id}
-                        className="rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-variant)]/60 p-4"
-                      >
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-sm font-semibold text-[var(--md-on-surface)] truncate">
-                              {comment.user.name}
-                            </span>
-                            <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]">
-                              {comment.user.role}
-                            </span>
+                  <AnimatePresence initial={false}>
+                    {doc.comments.map((comment) => {
+                      const canDelete =
+                        user && (user.id === comment.user.id || user.role === "ADMIN");
+                      return (
+                        <motion.div
+                          key={comment.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={SPRING_SNAPPY}
+                          className="rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-variant)]/60 p-4"
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-sm font-semibold text-[var(--md-on-surface)] truncate">
+                                {comment.user.name}
+                              </span>
+                              <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)]">
+                                {comment.user.role}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-xs text-[var(--md-on-surface-variant)]">
+                                {formatDateTime(comment.createdAt, locale)}
+                              </span>
+                              {canDelete ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteComment(comment.id)}
+                                  className="min-h-[32px] px-2.5 rounded-full text-xs font-semibold text-[var(--md-error)] hover:bg-[var(--md-error-container)] transition-[background-color] duration-150 cursor-pointer"
+                                >
+                                  {t.detail.deleteComment}
+                                </button>
+                              ) : null}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs text-[var(--md-on-surface-variant)]">
-                              {formatDateTime(comment.createdAt, locale)}
-                            </span>
-                            {canDelete ? (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteComment(comment.id)}
-                                className="min-h-[32px] px-2.5 rounded-full text-xs font-semibold text-[var(--md-error)] hover:bg-[var(--md-error-container)] transition-colors cursor-pointer"
-                              >
-                                {t.detail.deleteComment}
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                        <p className="text-sm leading-relaxed text-[var(--md-on-surface-variant)]">
-                          {comment.content}
-                        </p>
-                      </div>
-                    );
-                  })}
+                          <p className="text-sm leading-relaxed text-[var(--md-on-surface-variant)]">
+                            {comment.content}
+                          </p>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
                 </div>
               )}
             </section>
@@ -410,12 +400,15 @@ export function DocumentDetailClient({
           {/* Right Sidebar: Metadata, Bookmark & Rating */}
           <aside className="lg:col-span-4 flex flex-col gap-5 lg:sticky lg:top-24">
             {/* Bookmark & Download Actions */}
-            <div className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col gap-3">
-              <button
+            <div className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col gap-3 md-elevation-1">
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_SNAPPY}
                 onClick={handleToggleBookmark}
                 disabled={bookmarkBusy}
-                className={`w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full text-sm font-semibold transition-[background-color,border-color,color] duration-200 cursor-pointer ${
                   doc.isBookmarked
                     ? "bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)]"
                     : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-[var(--md-on-surface)]"
@@ -425,22 +418,25 @@ export function DocumentDetailClient({
                 <span>
                   {doc.isBookmarked ? t.detail.bookmarkedAction : t.detail.bookmarkAction}
                 </span>
-              </button>
+              </motion.button>
 
-              <a
+              <motion.a
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.97 }}
+                transition={SPRING_SNAPPY}
                 href={`/api/documents/${doc.id}/file?download=1`}
                 onClick={() =>
                   setDoc((prev) => ({ ...prev, downloadCount: prev.downloadCount + 1 }))
                 }
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 transition-opacity"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 transition-[opacity] duration-200 md-elevation-1"
               >
                 <DownloadIcon className="w-4 h-4" />
                 <span>{t.detail.downloadPdf}</span>
-              </a>
+              </motion.a>
             </div>
 
             {/* Rating Card */}
-            <div className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-5">
+            <div className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-5 md-elevation-1">
               <h2 className="font-serif text-xl font-semibold text-[var(--md-on-surface)] mb-2">
                 {t.detail.ratingTitle}
               </h2>
@@ -455,15 +451,18 @@ export function DocumentDetailClient({
 
               <div className="flex items-center gap-1" role="group" aria-label={t.detail.yourRating}>
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <button
+                  <motion.button
                     key={star}
                     type="button"
+                    whileHover={{ scale: 1.18 }}
+                    whileTap={{ scale: 0.88 }}
+                    transition={SPRING_SNAPPY}
                     disabled={ratingBusy}
                     onMouseEnter={() => setHoverStar(star)}
                     onMouseLeave={() => setHoverStar(null)}
                     onClick={() => handleRate(star)}
                     aria-label={`${star} / 5`}
-                    className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full hover:bg-[var(--md-surface-container)] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full hover:bg-[var(--md-surface-container)] transition-[background-color] duration-150 cursor-pointer"
                   >
                     <RatingStarIcon
                       className={`w-6 h-6 ${
@@ -473,7 +472,7 @@ export function DocumentDetailClient({
                       }`}
                       filled={star <= activeStarPreview}
                     />
-                  </button>
+                  </motion.button>
                 ))}
               </div>
               {doc.userRating ? (
@@ -484,7 +483,7 @@ export function DocumentDetailClient({
             </div>
 
             {/* Bibliographic Details */}
-            <div className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-5">
+            <div className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-5 md-elevation-1">
               <h2 className="font-serif text-xl font-semibold text-[var(--md-on-surface)] mb-4">
                 {t.detail.metadata}
               </h2>

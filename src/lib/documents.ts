@@ -67,6 +67,7 @@ export async function savePdfFile(file: File): Promise<{
   fileName: string;
   filePath: string;
   fileSize: number;
+  buffer: Buffer;
 }> {
   if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
     throw new Error("INVALID_FILE_TYPE");
@@ -84,9 +85,6 @@ export async function savePdfFile(file: File): Promise<{
     throw new Error("INVALID_PDF_SIGNATURE");
   }
 
-  const uploadRoot = getWritableUploadRoot();
-  await fs.mkdir(uploadRoot, { recursive: true });
-
   const safeBase = path
     .basename(file.name, path.extname(file.name))
     .toLowerCase()
@@ -96,14 +94,21 @@ export async function savePdfFile(file: File): Promise<{
 
   const uniqueName = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}-${safeBase}.pdf`;
   const relativePath = `storage/uploads/${uniqueName}`;
-  const fullPath = path.join(uploadRoot, uniqueName);
 
-  await fs.writeFile(fullPath, buffer);
+  // Best-effort local disk mirror for development; authoritative binary lives in Neon Postgres DocumentFile
+  try {
+    const uploadRoot = getWritableUploadRoot();
+    await fs.mkdir(uploadRoot, { recursive: true });
+    await fs.writeFile(path.join(uploadRoot, uniqueName), buffer);
+  } catch {
+    // Ignore read-only filesystem errors in serverless environments
+  }
 
   return {
     fileName: file.name,
     filePath: relativePath,
     fileSize: buffer.length,
+    buffer,
   };
 }
 
@@ -188,11 +193,11 @@ export async function queryDocuments(
   if (q) {
     const parsedYear = /^\d{4}$/.test(q) ? Number(q) : null;
     const orFilters: Prisma.DocumentWhereInput[] = [
-      { title: { contains: q } },
-      { authors: { contains: q } },
-      { keywords: { contains: q } },
-      { abstract: { contains: q } },
-      { programStudi: { contains: q } },
+      { title: { contains: q, mode: "insensitive" } },
+      { authors: { contains: q, mode: "insensitive" } },
+      { keywords: { contains: q, mode: "insensitive" } },
+      { abstract: { contains: q, mode: "insensitive" } },
+      { programStudi: { contains: q, mode: "insensitive" } },
     ];
     if (parsedYear !== null) {
       orFilters.push({ year: parsedYear });

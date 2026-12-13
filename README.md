@@ -1,14 +1,14 @@
 # Pustaka FST: Aplikasi Web Digital Repository Fakultas Sains dan Teknologi
 
-Platform **Digital Repository** berbasis web untuk mengelola, menyimpan, mencari, membaca langsung (in-browser PDF reader), dan mengunduh dokumen akademik Fakultas Sains dan Teknologi (FST) seperti Jurnal, Skripsi, Penelitian, Artikel, dan Laporan.
+Platform **Digital Repository** berbasis web untuk mengelola, menyimpan, mencari, membaca langsung (*Google Drive-style in-browser PDF viewer*), dan mengunduh dokumen akademik Fakultas Sains dan Teknologi (FST) seperti Jurnal, Skripsi, Penelitian, Artikel, dan Laporan.
 
-Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman Berbasis Platform (PBP)** dengan pendekatan antarmuka **Material You (Material Design 3)** yang adaptif di berbagai ukuran perangkat (Desktop, Tablet, dan Mobile).
+Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman Berbasis Platform (PBP)** dengan pendekatan antarmuka **Material You (Material Design 3)** yang adaptif di berbagai ukuran perangkat (Desktop, Tablet, dan Mobile), terhubung secara langsung ke basis data **Neon Serverless PostgreSQL**.
 
 ---
 
 ## Tim Pengembang Proyek
 
-1. **Muhammad Rayhan Ramadhan** (Arsitektur Fullstack, Autentikasi, API & Integrasi Basis Data)
+1. **Muhammad Rayhan Ramadhan** (Arsitektur Fullstack, Autentikasi, API & Integrasi Neon PostgreSQL)
 2. **Azaz Muzahanahiban** (Sistem Desain Material You, Animasi GSAP ScrollTrigger, Motion & Lenis)
 3. **Adelia Dheanty** (Pengujian Fungsionalitas, Tata Kelola Konten & Penyusunan Modul Laporan)
 
@@ -17,20 +17,24 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
 ## Fitur Utama & Fitur Tambahan
 
 ### Fitur Utama
-- **Autentikasi Pengguna (Login & Register)**: Menggunakan hashing kata sandi `bcryptjs` serta sesi cookie `HttpOnly` bertanda tangan HMAC-SHA256.
-- **Upload Dokumen PDF ke Server**: Validasi ekstensi dan header biner PDF (`%PDF-`) hingga 15 MB, disimpan aman di `storage/uploads/`.
-- **CRUD Data Dokumen Akademik**: Tambah, baca, ubah metadata/berkas PDF, serta hapus dokumen beserta berkas fisiknya pada rute `/manage`.
-- **Pencarian Multi-Atribut**: Pencarian berdasarkan judul, nama penulis, tahun terbit, abstrak, atau kata kunci.
+- **Autentikasi Pengguna (Login, Register, Lupa Password, & Ikon Mata Kata Sandi)**:
+  - Hashing kata sandi `bcryptjs` serta sesi cookie `HttpOnly` bertanda tangan HMAC-SHA256.
+  - Tombol **ikon mata** (*show/hide password*) di seluruh kolom kata sandi (Masuk, Daftar, dan Atur Ulang Kata Sandi).
+  - Alur lengkap **Lupa Password** (`/api/auth/forgot-password` & `/api/auth/reset-password`) dengan kode verifikasi 6 digit ter-hash SHA-256 yang tersimpan di tabel `PasswordResetToken` (berlaku 15 menit).
+- **Upload Dokumen PDF Permanen ke Neon PostgreSQL**: Validasi ekstensi dan header biner PDF (`%PDF-`) hingga 15 MB, disimpan permanen pada tabel relasional `DocumentFile` (`BYTEA`) sehingga bebas error 404 pada lingkungan serverless Vercel.
+- **CRUD Data Dokumen Akademik**: Tambah, baca, ubah metadata/berkas PDF, serta hapus dokumen pada rute `/manage`.
+- **Pencarian Multi-Atribut Case-Insensitive**: Pencarian PostgreSQL (`mode: "insensitive"`) berdasarkan judul, nama penulis, tahun terbit, abstrak, atau kata kunci.
 - **Pengelompokan Kategori Dokumen**: `Jurnal`, `Skripsi`, `Penelitian`, `Artikel`, dan `Laporan`.
 - **Pengelompokan Program Studi FST**: `Teknik Informatika`, `Sistem Informasi`, `Matematika`, `Fisika`, `Kimia`, dan `Biologi`.
-- **Preview & Pembaca PDF Langsung di Browser**: Halaman detail `/documents/[id]` dilengkapi penampil PDF inline beserta pembuka tab baru.
+- **Pembaca PDF Bergaya Google Drive (`pdfjs-dist`)**: Halaman detail `/documents/[id]` dilengkapi komponen `DrivePdfViewer` berbasis canvas HiDPI lengkap dengan *top control bar* (putar halaman, cetak, layar penuh, buka tab baru, unduh) dan *floating bottom pill* (navigasi halaman `1 / N`, lompat halaman, zoom `- / +`, dan *Fit Width*).
 - **Pengelolaan Hak Akses Pengguna (RBAC Admin & Pengguna)**:
-  - **Admin** dapat mengubah peran pengguna (`ADMIN` / `USER`), mengaktifkan atau menonaktifkan akun di `/admin`, serta mengelola seluruh dokumen di repositori.
+  - Tersinkronisasi langsung secara real-time dengan **Neon PostgreSQL** (`force-dynamic`, `no-store`) sehingga akun baru yang mendaftar langsung tampil di `/admin`, lengkap dengan pencarian akun dan tombol *Sinkronkan*.
+  - **Admin** dapat mengubah peran pengguna (`ADMIN` / `USER`), mengaktifkan atau menonaktifkan akun di `/admin`, serta mengelola seluruh dokumen.
   - **Pengguna** dapat mengunggah dokumen, mengubah/menghapus dokumen miliknya sendiri, menyimpan favorit, memberi rating, serta menulis komentar.
 - **Language Switcher (Indonesia / Inggris)**: Pergantian bahasa antarmuka secara langsung (`ID` / `EN`) yang tersimpan di `localStorage`.
 
 ### Fitur Tambahan (Bonus)
-- **Dashboard Statistik Koleksi**: Ringkasan jumlah dokumen aktual berdasarkan kategori publikasi dan program studi FST.
+- **Dashboard Statistik Koleksi**: Ringkasan jumlah dokumen aktual berdasarkan kategori publikasi dan program studi FST dengan grafik batang animasi GPU (`scaleX`).
 - **Download Dokumen PDF**: Unduhan berkas PDF langsung dengan pencatatan jumlah unduhan dan riwayat akses.
 - **Bookmark / Dokumen Favorit**: Simpan dan kelola daftar dokumen favorit di `/library`.
 - **Rating (1 sampai 5 Bintang) & Komentar Pembaca**: Penilaian interaktif dan diskusi akademik pada setiap dokumen.
@@ -47,10 +51,11 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
 | **Styling & Sistem Desain** | Tailwind CSS v4 + Material You Tonal Tokens | Palet *Warm Sage & Terracotta Academic* (Mode Terang & Mode Gelap) |
 | **Tipografi** | `Newsreader`, `Plus Jakarta Sans`, `JetBrains Mono` | Judul editorial ilmiah, teks UI responsif, dan kode metadata |
 | **Animasi Scroll & Judul** | GSAP + ScrollTrigger (`@gsap/react`) | Animasi kemunculan judul **per kata** saat halaman digulir |
-| **Animasi Kartu & Interaksi** | Motion (`motion/react`) | Transisi masuk kartu saat terlihat dan efek angkat saat *hover* |
-| **Smooth Scrolling** | Lenis (`lenis/react`) | Guliran halus (*inertial smooth scroll*) tersinkronisasi dengan `gsap.ticker` |
-| **ORM & Basis Data** | Prisma ORM 6 + SQLite (`prisma/dev.db`) | Relasi `User`, `Document`, `Bookmark`, `Rating`, `Comment`, dan `AccessHistory` |
-| **Keamanan Sesi** | `bcryptjs` + Node `crypto` HMAC-SHA256 | Hashing kata sandi dan verifikasi token sesi `HttpOnly` |
+| **Animasi Kartu & Interaksi** | Motion (`motion/react`) | Transisi masuk kartu, *hover lift*, `layoutId` shared pills, dan `AnimatePresence` |
+| **Smooth Scrolling** | Lenis (`lenis`) | Guliran halus tersinkronisasi `gsap.ticker` dengan *reduced-motion guard* |
+| **Pembaca PDF Interaktif** | Mozilla PDF.js (`pdfjs-dist`) | Rendering halaman PDF ke canvas HiDPI bergaya Google Drive dengan worker lokal |
+| **ORM & Basis Data Cloud** | Prisma ORM 6 + Neon Serverless PostgreSQL | 8 model relasional (`User`, `Document`, `DocumentFile`, `Bookmark`, `Rating`, `Comment`, `AccessHistory`, `PasswordResetToken`) |
+| **Keamanan Sesi** | `bcryptjs` + Node `crypto` HMAC-SHA256 / SHA-256 | Hashing kata sandi, token reset 6 digit, dan cookie sesi `HttpOnly` |
 
 ---
 
@@ -62,8 +67,13 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
 ### Mode Gelap & Bahasa Inggris (Dark Mode + EN Switcher)
 ![Tampilan Beranda Desktop Dark EN](docs/screenshots/desktop-home-dark-en.png)
 
-### Pembaca PDF Inline & Penilaian Dokumen
-![Pembaca PDF Inline](docs/screenshots/desktop-reader.png)
+### Pembaca PDF Bergaya Google Drive (`pdfjs-dist`)
+![Pembaca PDF Google Drive Style](docs/screenshots/desktop-reader.png)
+
+### Login dengan Ikon Mata & Alur Lupa Password
+| Login & Ikon Mata Kata Sandi | Atur Ulang Kata Sandi (Kode 6 Digit) |
+| :---: | :---: |
+| ![Auth Login Eye](docs/screenshots/desktop-auth-login.png) | ![Auth Forgot Password](docs/screenshots/desktop-auth-forgot.png) |
 
 ### Tampilan Tablet & Mobile (Navigation Rail Kompak & Bottom Navigation Bar)
 | Tablet (768px) | Mobile (375px) |
@@ -77,6 +87,7 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
 ### Prasyarat
 - **Node.js** versi 20 atau lebih baru
 - **npm** versi 10 atau lebih baru
+- Akun / koneksi **Neon PostgreSQL** (atau PostgreSQL lokal)
 
 ### Langkah Instalasi
 
@@ -91,15 +102,17 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
    npm install
    ```
 
-3. *(Opsional)* Salin `.env.example` menjadi `.env` jika ingin menyesuaikan `SESSION_SECRET`:
+3. **Siapkan variabel lingkungan (`.env`)**
+   Salin `.env.example` menjadi `.env` lalu isi `DATABASE_URL` (pooled `-pooler`), `DATABASE_URL_UNPOOLED` (direct), dan `SESSION_SECRET`, atau jalankan:
    ```bash
-   cp .env.example .env
+   neon init -y --org-id org-purple-art-21671700 --project-id gentle-boat-25601237 --branch production --services postgres
+   neon deploy
    ```
 
-4. **Sinkronisasi skema & seed data awal (jika ingin membangun ulang `prisma/dev.db`)**
-   > Catatan: Repositori sudah menyertakan `prisma/dev.db` dan berkas contoh PDF di `storage/uploads/` agar siap langsung dijalankan.
+4. **Sinkronisasi skema Prisma & isi data awal ke Neon PostgreSQL**
    ```bash
-   npm run db:push
+   npx prisma generate
+   npx prisma db push
    npm run db:seed
    ```
 
@@ -107,16 +120,19 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
    ```bash
    npm run dev
    ```
-   Buka `http://localhost:3030` atau `http://localhost:3000` di peramban.
+   Buka `http://localhost:3000` di peramban.
 
-6. **Build produksi**
+6. **Build & jalankan produksi**
    ```bash
    npm run build
    npm run start
    ```
 
-7. **Catatan Deployment Vercel**
-   Konfigurasi `next.config.ts` (`outputFileTracingIncludes`) dan `prisma/schema.prisma` (`binaryTargets = ["native", "rhel-openssl-3.0.x"]`) menyertakan `prisma/dev.db` serta `storage/uploads/*.pdf` ke dalam *Serverless Function*. Saat berjalan pada filesystem *read-only* seperti Vercel (`VERCEL=1`), `src/lib/prisma.ts` dan `src/lib/documents.ts` menyalin basis data ke `/tmp` agar seluruh fitur dapat dicoba secara langsung (bersifat *ephemeral* antar *cold start* apabila belum memakai basis data eksternal melalui `DATABASE_URL`).
+7. **Konfigurasi Environment Variables di Vercel**
+   Tambahkan tiga variabel berikut pada *Project Settings > Environment Variables* di Vercel (`Production`, `Preview`, `Development`):
+   - `DATABASE_URL`: Connection string pooled Neon (`...-pooler...aws.neon.tech/neondb?sslmode=require&channel_binding=require`)
+   - `DATABASE_URL_UNPOOLED`: Connection string direct Neon (tanpa `-pooler`)
+   - `SESSION_SECRET`: String acak minimal 32 karakter
 
 ---
 
@@ -130,55 +146,8 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
 
 ---
 
-## Struktur Direktori Utama
-
-```text
-.
-├── docs/
-│   ├── screenshots/                         # Tangkapan layar aplikasi (desktop, tablet, mobile)
-│   ├── Modul_Tutorial_Digital_Repository_FST.docx
-│   └── Modul_Tutorial_Digital_Repository_FST.pdf
-├── prisma/
-│   ├── schema.prisma                        # Skema model User, Document, Bookmark, Rating, Comment, AccessHistory
-│   ├── seed.ts                              # Script pengisian data awal pengguna & dokumen PDF FST
-│   └── dev.db                               # Basis data SQLite siap pakai
-├── storage/uploads/                         # Penyimpanan berkas PDF yang diunggah ke server
-├── src/
-│   ├── app/
-│   │   ├── api/                             # Route Handlers REST API (auth, documents, library, admin, stats)
-│   │   ├── admin/page.tsx                   # Panel pengelolaan hak akses pengguna (Admin)
-│   │   ├── auth/page.tsx                    # Halaman Login & Register
-│   │   ├── documents/[id]/page.tsx          # Halaman detail dokumen & pembaca PDF langsung
-│   │   ├── library/page.tsx                 # Daftar favorit (Bookmark) & riwayat akses
-│   │   ├── manage/page.tsx                  # Unggah PDF & CRUD metadata dokumen
-│   │   ├── globals.css                      # Token warna tonal Material You & gaya global
-│   │   ├── layout.tsx                       # Root layout, font akademik, dan provider
-│   │   └── page.tsx                         # Halaman katalog utama & statistik
-│   ├── components/
-│   │   ├── AppProvider.tsx                  # State tema (Light/Dark), bahasa (ID/EN), dan sesi user
-│   │   ├── AppShell.tsx                     # Navigasi adaptif (Rail desktop/tablet & Bottom Bar mobile)
-│   │   ├── CatalogExplorer.tsx              # Filter multi-atribut, pencarian, dan pagination
-│   │   ├── DocumentCard.tsx                 # Kartu dokumen dengan animasi masuk & hover Motion
-│   │   ├── DocumentDetailClient.tsx         # Penampil PDF inline, bookmark, rating bintang, komentar
-│   │   ├── LenisProvider.tsx                # Smooth scroll Lenis tersinkronisasi GSAP ScrollTrigger
-│   │   ├── StatisticsSection.tsx            # Grafik distribusi kategori & program studi FST
-│   │   ├── TeamFooter.tsx                   # Kredit tim pengembang proyek
-│   │   └── WordRevealHeading.tsx            # Animasi judul per kata menggunakan GSAP ScrollTrigger
-│   └── lib/
-│       ├── auth.ts                          # Pembuatan & verifikasi cookie sesi HMAC-SHA256
-│       ├── constants.ts                     # Daftar Program Studi FST, Kategori, dan Tim
-│       ├── documents.ts                     # Validasi PDF, query pagination, dan agregasi statistik
-│       ├── format.ts                        # Pemformatan ukuran berkas & tanggal lokal
-│       ├── i18n.ts                          # Kamus dwibahasa Indonesia / Inggris
-│       └── prisma.ts                        # Singleton PrismaClient
-├── DESIGN.md                                # Spesifikasi sistem desain Material You & dial anti-slop
-└── package.json
-```
-
----
-
 ## Modul Tutorial & Laporan Proyek
 
-Dokumentasi lengkap mulai dari perancangan basis data, proses pengkodean, implementasi setiap fitur, hingga cara menjalankan aplikasi tersedia pada direktori [`docs/`](docs/):
+Dokumentasi panduan pembuatan langkah demi langkah bergaya makalah lengkap tersedia pada direktori [`docs/`](docs/):
 - [`docs/Modul_Tutorial_Digital_Repository_FST.docx`](docs/Modul_Tutorial_Digital_Repository_FST.docx)
 - [`docs/Modul_Tutorial_Digital_Repository_FST.pdf`](docs/Modul_Tutorial_Digital_Repository_FST.pdf)

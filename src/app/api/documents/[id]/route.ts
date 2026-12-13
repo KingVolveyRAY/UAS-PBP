@@ -8,6 +8,8 @@ import {
   savePdfFile,
 } from "@/lib/documents";
 
+export const dynamic = "force-dynamic";
+
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, context: RouteContext) {
@@ -141,7 +143,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       return NextResponse.json({ error: "Kategori atau program studi tidak valid." }, { status: 400 });
     }
 
-    let fileData: { fileName: string; filePath: string; fileSize: number } | null = null;
+    let fileData: { fileName: string; filePath: string; fileSize: number; buffer: Buffer } | null = null;
     if (file instanceof File && file.size > 0) {
       try {
         fileData = await savePdfFile(file);
@@ -165,6 +167,18 @@ export async function PATCH(request: Request, context: RouteContext) {
               fileName: fileData.fileName,
               filePath: fileData.filePath,
               fileSize: fileData.fileSize,
+              fileBlob: {
+                upsert: {
+                  create: {
+                    data: new Uint8Array(fileData.buffer),
+                    mimeType: "application/pdf",
+                  },
+                  update: {
+                    data: new Uint8Array(fileData.buffer),
+                    mimeType: "application/pdf",
+                  },
+                },
+              },
             }
           : {}),
       },

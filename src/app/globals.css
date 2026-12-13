@@ -34,6 +34,10 @@
   --md-on-error: #ffffff;
   --md-error-container: #ffdad6;
   --md-on-error-container: #410002;
+
+  --md-shadow-1: 0 1px 2px rgba(25, 28, 25, 0.07), 0 2px 6px rgba(25, 28, 25, 0.05);
+  --md-shadow-2: 0 6px 18px rgba(25, 28, 25, 0.1), 0 2px 6px rgba(25, 28, 25, 0.06);
+  --md-shadow-hover: 0 12px 28px rgba(53, 94, 75, 0.12), 0 3px 8px rgba(25, 28, 25, 0.06);
 }
 
 [data-theme="dark"] {
@@ -68,6 +72,10 @@
   --md-on-error: #690005;
   --md-error-container: #93000a;
   --md-on-error-container: #ffdad6;
+
+  --md-shadow-1: 0 2px 6px rgba(0, 0, 0, 0.36), 0 1px 2px rgba(0, 0, 0, 0.28);
+  --md-shadow-2: 0 8px 24px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --md-shadow-hover: 0 14px 32px rgba(0, 0, 0, 0.56), 0 4px 12px rgba(156, 209, 181, 0.08);
 }
 
 @theme inline {
@@ -97,12 +105,14 @@
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
+/* Global Motion Engineering Rule: keep html & body natively scrollable; overflow-x: clip belongs on inner wrapper */
 html,
 body {
+  scroll-behavior: auto !important;
+  height: auto;
   background-color: var(--md-surface);
   color: var(--md-on-surface);
   font-family: var(--font-sans);
-  overflow-x: clip;
 }
 
 /* Visible keyboard focus indicator across all interactive controls (WCAG / R-32) */
@@ -111,21 +121,21 @@ body {
   outline-offset: 2px;
 }
 
-/* Material You tactile elevation helpers */
+/* Material You tonal elevation helpers (CSS variable driven, never interpolated by JS) */
 .md-elevation-1 {
-  box-shadow: 0 1px 2px rgba(25, 28, 25, 0.08), 0 1px 3px 1px rgba(25, 28, 25, 0.05);
-}
-
-[data-theme="dark"] .md-elevation-1 {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--md-shadow-1);
 }
 
 .md-elevation-2 {
-  box-shadow: 0 4px 12px rgba(25, 28, 25, 0.1), 0 2px 4px rgba(25, 28, 25, 0.06);
+  box-shadow: var(--md-shadow-2);
 }
 
-[data-theme="dark"] .md-elevation-2 {
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+.md-card-interactive {
+  box-shadow: var(--md-shadow-1);
+}
+
+.md-card-interactive:hover {
+  box-shadow: var(--md-shadow-hover);
 }
 
 /* Custom thin archival scrollbar */

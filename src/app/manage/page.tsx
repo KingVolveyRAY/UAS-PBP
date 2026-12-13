@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import {
   DOCUMENT_CATEGORIES,
   FST_PROGRAMS,
@@ -445,10 +446,14 @@ export default function ManagePage() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {docs.map((doc) => (
-                    <article
+                  {docs.map((doc, idx) => (
+                    <motion.article
                       key={doc.id}
-                      className="rounded-[20px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileHover={{ y: -2 }}
+                      transition={{ type: "spring", stiffness: 360, damping: 28, delay: Math.min(idx * 0.035, 0.2) }}
+                      className="rounded-[20px] bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 md-card-interactive transition-[background-color,box-shadow] duration-200"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -489,7 +494,7 @@ export default function ManagePage() {
                           {t.manage.deleteBtn}
                         </button>
                       </div>
-                    </article>
+                    </motion.article>
                   ))}
                 </div>
               )}
@@ -498,49 +503,60 @@ export default function ManagePage() {
         )}
       </main>
 
-      {/* Accessible Delete Confirmation Modal */}
-      {deleteTarget ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-dialog-title"
-          data-lenis-prevent
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-          onClick={() => setDeleteTarget(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-[28px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)] p-6 md-elevation-2"
-            onClick={(e) => e.stopPropagation()}
+      {/* Accessible Delete Confirmation Modal with AnimatePresence */}
+      <AnimatePresence>
+        {deleteTarget ? (
+          <motion.div
+            key="delete-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-dialog-title"
+            data-lenis-prevent
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+            onClick={() => setDeleteTarget(null)}
           >
-            <h3
-              id="delete-dialog-title"
-              className="font-serif text-xl font-semibold text-[var(--md-on-surface)]"
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ type: "spring", stiffness: 380, damping: 28 }}
+              className="w-full max-w-md rounded-[28px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)] p-6 md-elevation-2"
+              onClick={(e) => e.stopPropagation()}
             >
-              {t.manage.confirmDelete}
-            </h3>
-            <p className="mt-2 text-sm text-[var(--md-on-surface-variant)] line-clamp-2">
-              {deleteTarget.title}
-            </p>
-            <div className="mt-6 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                className="min-h-[44px] px-5 rounded-full bg-[var(--md-surface-container)] text-sm font-semibold cursor-pointer"
+              <h3
+                id="delete-dialog-title"
+                className="font-serif text-xl font-semibold text-[var(--md-on-surface)]"
               >
-                {t.manage.cancelEdit}
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={confirmDeleteDoc}
-                className="min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold disabled:opacity-50 cursor-pointer"
-              >
-                {deleting ? "..." : t.manage.deleteBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+                {t.manage.confirmDelete}
+              </h3>
+              <p className="mt-2 text-sm text-[var(--md-on-surface-variant)] line-clamp-2">
+                {deleteTarget.title}
+              </p>
+              <div className="mt-6 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-surface-container)] text-sm font-semibold cursor-pointer"
+                >
+                  {t.manage.cancelEdit}
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={confirmDeleteDoc}
+                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {deleting ? "..." : t.manage.deleteBtn}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <TeamFooter />
     </>

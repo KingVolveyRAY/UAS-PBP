@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const sessionUser = await getSessionUser();
@@ -31,12 +33,17 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json({
-      users: users.map((u) => ({
-        ...u,
-        createdAt: u.createdAt.toISOString(),
-      })),
-    });
+    return NextResponse.json(
+      {
+        users: users.map((u) => ({
+          ...u,
+          createdAt: u.createdAt.toISOString(),
+        })),
+      },
+      {
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      }
+    );
   } catch {
     return NextResponse.json({ error: "Gagal memuat daftar pengguna." }, { status: 500 });
   }

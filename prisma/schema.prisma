@@ -4,8 +4,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./dev.db"
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 enum Role {
@@ -36,6 +37,7 @@ model User {
   ratings      Rating[]
   comments     Comment[]
   accessLogs   AccessHistory[]
+  resetTokens  PasswordResetToken[]
 }
 
 model Document {
@@ -60,6 +62,7 @@ model Document {
   ratings       Rating[]
   comments      Comment[]
   accessLogs    AccessHistory[]
+  fileBlob      DocumentFile?
 
   @@index([category])
   @@index([programStudi])
@@ -113,4 +116,26 @@ model AccessHistory {
   document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@index([userId, accessedAt])
+}
+
+model DocumentFile {
+  id         String   @id @default(cuid())
+  documentId String   @unique
+  data       Bytes
+  mimeType   String   @default("application/pdf")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }

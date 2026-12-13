@@ -8,6 +8,8 @@ import {
   savePdfFile,
 } from "@/lib/documents";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
   try {
     const sessionUser = await getSessionUser();
@@ -96,7 +98,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Berkas PDF wajib diunggah." }, { status: 400 });
     }
 
-    let stored: { fileName: string; filePath: string; fileSize: number };
+    let stored: { fileName: string; filePath: string; fileSize: number; buffer: Buffer };
     try {
       stored = await savePdfFile(file);
     } catch (err) {
@@ -120,6 +122,12 @@ export async function POST(request: Request) {
         filePath: stored.filePath,
         fileSize: stored.fileSize,
         uploaderId: sessionUser.id,
+        fileBlob: {
+          create: {
+            data: new Uint8Array(stored.buffer),
+            mimeType: "application/pdf",
+          },
+        },
       },
       include: {
         uploader: { select: { id: true, name: true } },

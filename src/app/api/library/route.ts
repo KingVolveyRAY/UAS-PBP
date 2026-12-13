@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const sessionUser = await getSessionUser();
@@ -43,8 +45,9 @@ export async function GET() {
       }),
     ]);
 
-    return NextResponse.json({
-      bookmarks: bookmarks.map((b) => {
+    return NextResponse.json(
+      {
+        bookmarks: bookmarks.map((b) => {
         const ratingCount = b.document.ratings.length;
         const averageRating =
           ratingCount > 0
@@ -86,7 +89,7 @@ export async function GET() {
         accessedAt: h.accessedAt.toISOString(),
         document: h.document,
       })),
-    });
+    }, { headers: { "Cache-Control": "no-store, max-age=0" } });
   } catch {
     return NextResponse.json({ error: "Gagal memuat pustaka pengguna." }, { status: 500 });
   }

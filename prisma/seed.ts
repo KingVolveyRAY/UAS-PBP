@@ -230,7 +230,8 @@ async function main() {
     for (const item of SAMPLE_DOCS) {
       const relativePath = `storage/uploads/${item.file}`;
       const absPath = path.join(process.cwd(), relativePath);
-      const size = fs.existsSync(absPath) ? fs.statSync(absPath).size : 4096;
+      const fileBuffer = fs.existsSync(absPath) ? fs.readFileSync(absPath) : null;
+      const size = fileBuffer ? fileBuffer.length : 4096;
 
       const doc = await prisma.document.create({
         data: {
@@ -247,6 +248,16 @@ async function main() {
           viewCount: item.viewCount,
           downloadCount: item.downloadCount,
           uploaderId: userByEmail[item.uploaderEmail],
+          ...(fileBuffer
+            ? {
+                fileBlob: {
+                  create: {
+                    data: new Uint8Array(fileBuffer),
+                    mimeType: "application/pdf",
+                  },
+                },
+              }
+            : {}),
         },
       });
       createdDocs.push(doc);
@@ -301,6 +312,25 @@ async function main() {
           { userId: adeliaUser.id, documentId: createdDocs[1].id, action: "VIEW" },
         ],
       });
+    }
+  } else {
+    // Ensure existing documents missing DocumentFile blobs are backfilled from bundled PDFs
+    const docsWithoutBlob = await prisma.document.findMany({
+      where: { fileBlob: null },
+      select: { id: true, filePath: true },
+    });
+    for (const doc of docsWithoutBlob) {
+      const absPath = path.join(process.cwd(), doc.filePath);
+      if (fs.existsSync(absPath)) {
+        const fileBuffer = fs.readFileSync(absPath);
+        await prisma.documentFile.create({
+          data: {
+            documentId: doc.id,
+            data: new Uint8Array(fileBuffer),
+            mimeType: "application/pdf",
+          },
+        });
+      }
     }
   }
 

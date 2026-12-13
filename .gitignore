@@ -37,6 +37,13 @@ yarn-error.log*
 # vercel
 .vercel
 
+# neon local branch link
+.neon
+
+# local lecturer submission bundle
+/Pengumpulan_UAS_PBP_Pustaka_FST/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+.neon

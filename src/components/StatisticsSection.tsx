@@ -16,6 +16,8 @@ export interface RepositoryStatsData {
   byProgram: Array<{ programStudi: string; count: number }>;
 }
 
+const SPRING_SNAPPY = { type: "spring" as const, stiffness: 360, damping: 28 };
+
 export function StatisticsSection({
   stats,
   onSelectCategory,
@@ -60,17 +62,18 @@ export function StatisticsSection({
         {metricCards.map((item, idx) => (
           <motion.div
             key={item.label}
-            initial={{ opacity: 0, y: 14 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.35, delay: idx * 0.05 }}
-            className={`rounded-[20px] p-5 border ${
+            whileHover={{ y: -4 }}
+            transition={{ ...SPRING_SNAPPY, delay: idx * 0.055 }}
+            className={`rounded-[22px] p-5 border md-card-interactive transition-[background-color,border-color,box-shadow] duration-200 ${
               item.accent
-                ? "bg-[var(--md-primary-container)] border-[var(--md-primary)]/30 text-[var(--md-on-primary-container)]"
-                : "bg-[var(--md-surface-low)] border-[var(--md-outline-variant)]/70 text-[var(--md-on-surface)]"
+                ? "bg-[var(--md-primary-container)] border-[var(--md-primary)]/35 text-[var(--md-on-primary-container)]"
+                : "bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] border-[var(--md-outline-variant)]/75 text-[var(--md-on-surface)]"
             }`}
           >
-            <div className="font-mono text-2xl sm:text-3xl font-semibold tracking-tight">
+            <div className="font-mono text-2xl sm:text-3xl font-bold tracking-tight">
               {item.value}
             </div>
             <div className="mt-1 text-xs sm:text-sm font-medium opacity-85">
@@ -84,27 +87,30 @@ export function StatisticsSection({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Category Distribution (5 cols) */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.4 }}
-          className="lg:col-span-5 rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/70 p-6"
+          transition={SPRING_SNAPPY}
+          className="lg:col-span-5 rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1"
         >
           <h3 className="font-serif text-xl font-semibold text-[var(--md-on-surface)] mb-5">
             {t.stats.byCategory}
           </h3>
-          <div className="flex flex-col gap-3.5">
-            {stats.byCategory.map((item) => {
-              const pct = Math.round((item.count / maxCategory) * 100);
+          <div className="flex flex-col gap-3">
+            {stats.byCategory.map((item, idx) => {
+              const ratio = item.count > 0 ? Math.max(item.count / maxCategory, 0.08) : 0;
               return (
-                <button
+                <motion.button
                   key={item.category}
                   type="button"
+                  whileHover={{ x: 3 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={SPRING_SNAPPY}
                   onClick={() => onSelectCategory?.(item.category)}
-                  className="text-left group rounded-xl p-2 -mx-2 hover:bg-[var(--md-surface-high)] transition-colors cursor-pointer"
+                  className="text-left group rounded-xl p-2.5 -mx-2.5 hover:bg-[var(--md-surface-high)] transition-[background-color] duration-150 cursor-pointer"
                 >
                   <div className="flex items-center justify-between text-sm mb-1.5">
-                    <span className="font-medium text-[var(--md-on-surface)] group-hover:text-[var(--md-primary)]">
+                    <span className="font-semibold text-[var(--md-on-surface)] group-hover:text-[var(--md-primary)] transition-[color] duration-150">
                       {CATEGORY_LABELS[locale][item.category]}
                     </span>
                     <span className="font-mono text-xs font-semibold text-[var(--md-on-surface-variant)]">
@@ -112,12 +118,15 @@ export function StatisticsSection({
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-[var(--md-surface-highest)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[var(--md-primary)] transition-all duration-500"
-                      style={{ width: `${Math.max(pct, item.count > 0 ? 8 : 0)}%` }}
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      whileInView={{ scaleX: ratio }}
+                      viewport={{ once: true, amount: 0.3 }}
+                      transition={{ ...SPRING_SNAPPY, delay: idx * 0.05 }}
+                      className="h-full w-full origin-left rounded-full bg-[var(--md-primary)]"
                     />
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -125,40 +134,46 @@ export function StatisticsSection({
 
         {/* Program Studi Distribution (7 cols) */}
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.4, delay: 0.08 }}
-          className="lg:col-span-7 rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/70 p-6"
+          transition={{ ...SPRING_SNAPPY, delay: 0.06 }}
+          className="lg:col-span-7 rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1"
         >
           <h3 className="font-serif text-xl font-semibold text-[var(--md-on-surface)] mb-5">
             {t.stats.byProgram}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {stats.byProgram.map((item) => {
-              const pct = Math.round((item.count / maxProgram) * 100);
+            {stats.byProgram.map((item, idx) => {
+              const ratio = item.count > 0 ? Math.max(item.count / maxProgram, 0.1) : 0;
               return (
-                <button
+                <motion.button
                   key={item.programStudi}
                   type="button"
+                  whileHover={{ y: -3 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={SPRING_SNAPPY}
                   onClick={() => onSelectProgram?.(item.programStudi)}
-                  className="text-left rounded-2xl p-3.5 bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)]/50 transition-colors cursor-pointer"
+                  className="text-left rounded-2xl p-4 bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)]/60 hover:border-[var(--md-tertiary)]/50 transition-[background-color,border-color,box-shadow] duration-200 md-card-interactive cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
                     <span className="text-sm font-semibold text-[var(--md-on-surface)] truncate">
                       {PRODI_LABELS[locale][item.programStudi] || item.programStudi}
                     </span>
-                    <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] font-semibold">
+                    <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] font-semibold">
                       {item.count}
                     </span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-[var(--md-surface-highest)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[var(--md-tertiary)] transition-all duration-500"
-                      style={{ width: `${Math.max(pct, item.count > 0 ? 10 : 0)}%` }}
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      whileInView={{ scaleX: ratio }}
+                      viewport={{ once: true, amount: 0.3 }}
+                      transition={{ ...SPRING_SNAPPY, delay: idx * 0.045 }}
+                      className="h-full w-full origin-left rounded-full bg-[var(--md-tertiary)]"
                     />
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>

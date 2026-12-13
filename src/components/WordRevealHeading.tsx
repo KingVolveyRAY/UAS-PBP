@@ -43,12 +43,12 @@ export function WordRevealHeading({
       if (eager) {
         gsap.fromTo(
           targets,
-          { yPercent: 105, opacity: 0 },
+          { yPercent: 110, opacity: 0 },
           {
             yPercent: 0,
             opacity: 1,
             duration: 0.65,
-            stagger: 0.045,
+            stagger: 0.055,
             ease: "power3.out",
             clearProps: "transform",
           }
@@ -56,17 +56,17 @@ export function WordRevealHeading({
       } else {
         gsap.fromTo(
           targets,
-          { yPercent: 105, opacity: 0 },
+          { yPercent: 110, opacity: 0 },
           {
             yPercent: 0,
             opacity: 1,
-            duration: 0.62,
-            stagger: 0.04,
+            duration: 0.65,
+            stagger: 0.055,
             ease: "power3.out",
             clearProps: "transform",
             scrollTrigger: {
               trigger: root,
-              start: "top 88%",
+              start: "top 92%",
               once: true,
             },
           }
@@ -81,14 +81,14 @@ export function WordRevealHeading({
       <span className="sr-only">{text}</span>
       <span aria-hidden="true" className="inline">
         {words.map((word, index) => (
-          <React.Fragment key={`${word}-${index}`}>
-            <span className="inline-block overflow-hidden align-bottom pb-[0.14em] -mb-[0.14em]">
-              <span className="word-reveal-item inline-block will-change-transform">
-                {word}
-              </span>
+          <span
+            key={`${word}-${index}`}
+            className="inline-block overflow-hidden align-bottom pb-[0.14em] -mb-[0.14em] mr-[0.28em] last:mr-0"
+          >
+            <span className="word-reveal-item inline-block will-change-transform">
+              {word}
             </span>
-            {index < words.length - 1 ? " " : null}
-          </React.Fragment>
+          </span>
         ))}
       </span>
     </Tag>
