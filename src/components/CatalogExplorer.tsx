@@ -24,6 +24,11 @@ interface CatalogExplorerProps {
   };
   initialStats: RepositoryStatsData;
   featuredDocument: DocumentCardItem | null;
+  initialFilters?: {
+    q?: string;
+    category?: string;
+    programStudi?: string;
+  };
 }
 
 const SPRING_SNAPPY = { type: "spring" as const, stiffness: 360, damping: 28 };
@@ -32,6 +37,7 @@ export function CatalogExplorer({
   initialDocuments,
   initialStats,
   featuredDocument,
+  initialFilters,
 }: CatalogExplorerProps) {
   const { locale, user, t } = useApp();
 
@@ -44,10 +50,10 @@ export function CatalogExplorer({
   );
   const [stats] = useState<RepositoryStatsData>(initialStats);
 
-  const [searchInput, setSearchInput] = useState("");
-  const [appliedQuery, setAppliedQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [programStudi, setProgramStudi] = useState("");
+  const [searchInput, setSearchInput] = useState(initialFilters?.q ?? "");
+  const [appliedQuery, setAppliedQuery] = useState(initialFilters?.q ?? "");
+  const [category, setCategory] = useState(initialFilters?.category ?? "");
+  const [programStudi, setProgramStudi] = useState(initialFilters?.programStudi ?? "");
   const [year, setYear] = useState("");
   const [sort, setSort] = useState("newest");
 
@@ -180,6 +186,9 @@ export function CatalogExplorer({
     setYear("");
     setSort("newest");
     setPage(1);
+    if (typeof window !== "undefined" && window.location.search) {
+      window.history.replaceState(null, "", "/");
+    }
     void fetchCatalog({
       q: "",
       category: "",

@@ -49,19 +49,44 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (lenisRef.current) {
+    if (typeof window === "undefined") return;
+
+    const hashId = window.location.hash ? window.location.hash.slice(1) : "";
+    let timerId: number | null = null;
+
+    if (hashId) {
+      timerId = window.setTimeout(() => {
+        const target = document.getElementById(hashId);
+        if (target) {
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(target, { offset: -72 });
+          } else {
+            const top = target.getBoundingClientRect().top + window.scrollY - 72;
+            window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+          }
+        }
+      }, 120);
+    } else if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
-    } else if (typeof window !== "undefined") {
+    } else {
       window.scrollTo(0, 0);
     }
 
     // Refresh ScrollTrigger only if scroll-triggered reveals exist on the active route
-    if (ScrollTrigger.getAll().length === 0) return;
+    if (ScrollTrigger.getAll().length === 0) {
+      return () => {
+        if (timerId !== null) window.clearTimeout(timerId);
+      };
+    }
+
     const rafId = requestAnimationFrame(() => {
       ScrollTrigger.refresh();
     });
 
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+      cancelAnimationFrame(rafId);
+    };
   }, [pathname]);
 
   return <>{children}</>;

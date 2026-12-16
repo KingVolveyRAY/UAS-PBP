@@ -15,8 +15,15 @@ const EMPTY_STATS = {
   byProgram: FST_PROGRAMS.map((programStudi) => ({ programStudi, count: 0 })),
 };
 
-export default async function HomePage() {
-  const sessionUser = await getSessionUser();
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; programStudi?: string; q?: string }>;
+}) {
+  const [sessionUser, sp] = await Promise.all([getSessionUser(), searchParams]);
+  const initialCategory = typeof sp.category === "string" ? sp.category : "";
+  const initialProgramStudi = typeof sp.programStudi === "string" ? sp.programStudi : "";
+  const initialQuery = typeof sp.q === "string" ? sp.q : "";
 
   let initialDocuments: Awaited<ReturnType<typeof queryDocuments>> = {
     items: [],
@@ -29,7 +36,17 @@ export default async function HomePage() {
 
   try {
     [initialDocuments, initialStats] = await Promise.all([
-      queryDocuments({ page: 1, limit: PAGE_SIZE_DEFAULT, sort: "newest" }, sessionUser?.id),
+      queryDocuments(
+        {
+          page: 1,
+          limit: PAGE_SIZE_DEFAULT,
+          sort: "newest",
+          category: initialCategory || undefined,
+          programStudi: initialProgramStudi || undefined,
+          q: initialQuery || undefined,
+        },
+        sessionUser?.id
+      ),
       getRepositoryStatistics(),
     ]);
   } catch (err) {
@@ -40,9 +57,15 @@ export default async function HomePage() {
 
   return (
     <CatalogExplorer
+      key={`${initialQuery}|${initialCategory}|${initialProgramStudi}`}
       initialDocuments={initialDocuments}
       initialStats={initialStats}
       featuredDocument={featuredDocument}
+      initialFilters={{
+        q: initialQuery,
+        category: initialCategory,
+        programStudi: initialProgramStudi,
+      }}
     />
   );
 }

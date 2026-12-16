@@ -55,11 +55,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       key: "statistics",
-      href: "/#statistics",
+      href: "/statistics",
       label: t.nav.statistics,
       shortLabel: locale === "id" ? "Statistik" : "Stats",
       icon: ChartIcon,
-      active: false,
+      active: pathname.startsWith("/statistics"),
     },
     ...(user?.role === "ADMIN"
       ? [
@@ -75,12 +75,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       : []),
   ];
 
-  const mobileNavItems = [
-    navItems[0],
-    navItems[1],
-    navItems[2],
-    user?.role === "ADMIN" ? navItems[4] : navItems[3],
-  ];
+  const mobileNavItems = navItems;
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-[var(--md-surface)] text-[var(--md-on-surface)]">
@@ -261,9 +256,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Material You Bottom Navigation Bar (< 768px) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--md-surface-container)] border-t border-[var(--md-outline-variant)]/80 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--md-surface-container)] border-t border-[var(--md-outline-variant)]/80 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+        <div
+          className={`grid gap-1 max-w-md mx-auto ${
+            mobileNavItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
+          }`}
+        >
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -275,7 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className="flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl text-[11px] font-medium text-[var(--md-on-surface-variant)] active:scale-95 transition-transform duration-100"
               >
                 <span
-                  className={`flex items-center justify-center w-14 h-7 rounded-full transition-[background-color,color] duration-150 ${
+                  className={`flex items-center justify-center w-12 h-7 rounded-full transition-[background-color,color] duration-150 ${
                     item.active
                       ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
                       : "text-[var(--md-on-surface-variant)]"
@@ -284,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Icon className="w-5 h-5" />
                 </span>
                 <span
-                  className={`truncate max-w-full px-1 ${
+                  className={`truncate max-w-full px-0.5 ${
                     item.active ? "font-semibold text-[var(--md-on-surface)]" : ""
                   }`}
                 >
