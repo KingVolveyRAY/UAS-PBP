@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import type { DocumentCategory } from "@/lib/constants";
 import { CATEGORY_LABELS, PRODI_LABELS } from "@/lib/i18n";
 import { formatDate, formatDateTime, formatFileSize } from "@/lib/format";
@@ -72,17 +72,23 @@ export function DocumentDetailClient({
   useEffect(() => {
     if (viewRecordedRef.current) return;
     viewRecordedRef.current = true;
+    const controller = new AbortController();
 
-    fetch(`/api/documents/${doc.id}?recordView=1`, { cache: "no-store" })
+    fetch(`/api/documents/${doc.id}?recordView=1`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { document?: DocumentDetailData } | null) => {
-        if (data?.document) {
+        if (data?.document && !controller.signal.aborted) {
           setDoc(data.document);
         }
       })
       .catch(() => {
         // Ignore view-counter sync failure
       });
+
+    return () => controller.abort();
   }, [doc.id]);
 
   async function handleToggleBookmark() {
@@ -208,7 +214,8 @@ export function DocumentDetailClient({
         <div className="mb-6">
           <Link
             href="/"
-            className="inline-flex items-center min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] text-sm font-medium text-[var(--md-on-surface)] transition-[background-color] duration-200"
+            prefetch={false}
+            className="inline-flex items-center min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] text-sm font-medium text-[var(--md-on-surface)] active:scale-95 transition-[background-color,transform] duration-150"
           >
             &larr; {t.detail.backToCatalog}
           </Link>
@@ -242,11 +249,7 @@ export function DocumentDetailClient({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Main Column: Google Drive-Style PDF Reader & Abstract */}
           <div className="lg:col-span-8 flex flex-col gap-6">
-            <motion.section
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={SPRING_SNAPPY}
-            >
+            <section>
               <DrivePdfViewer
                 fileUrl={`/api/documents/${doc.id}/file`}
                 downloadUrl={`/api/documents/${doc.id}/file?download=1`}
@@ -257,16 +260,10 @@ export function DocumentDetailClient({
                   setDoc((prev) => ({ ...prev, downloadCount: prev.downloadCount + 1 }))
                 }
               />
-            </motion.section>
+            </section>
 
             {/* Abstract & Keywords */}
-            <motion.section
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={SPRING_SNAPPY}
-              className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1"
-            >
+            <section className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1">
               <h2 className="font-serif text-2xl font-semibold text-[var(--md-on-surface)] mb-3">
                 {t.detail.abstract}
               </h2>
@@ -289,7 +286,7 @@ export function DocumentDetailClient({
                   ))}
                 </div>
               </div>
-            </motion.section>
+            </section>
 
             {/* Reader Comments */}
             <section className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-6 md-elevation-1">
@@ -316,16 +313,13 @@ export function DocumentDetailClient({
                     </p>
                   ) : null}
                   <div className="flex justify-end">
-                    <motion.button
+                    <button
                       type="submit"
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.96 }}
-                      transition={SPRING_SNAPPY}
                       disabled={commentBusy}
-                      className="min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold disabled:opacity-50 md-elevation-1 cursor-pointer"
+                      className="min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold disabled:opacity-50 active:scale-95 transition-transform duration-150 md-elevation-1 cursor-pointer"
                     >
                       {t.detail.sendComment}
-                    </motion.button>
+                    </button>
                   </div>
                 </form>
               ) : (
@@ -335,6 +329,7 @@ export function DocumentDetailClient({
                   </p>
                   <Link
                     href="/auth"
+                    prefetch={false}
                     className="inline-flex items-center min-h-[40px] px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold"
                   >
                     {t.nav.login}
@@ -353,11 +348,11 @@ export function DocumentDetailClient({
                       const canDelete =
                         user && (user.id === comment.user.id || user.role === "ADMIN");
                       return (
-                        <motion.div
+                        <m.div
                           key={comment.id}
-                          initial={{ opacity: 0, y: 10 }}
+                          initial={{ opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8 }}
+                          exit={{ opacity: 0, y: -6 }}
                           transition={SPRING_SNAPPY}
                           className="rounded-2xl bg-[var(--md-surface)] border border-[var(--md-outline-variant)]/60 p-4"
                         >
@@ -388,7 +383,7 @@ export function DocumentDetailClient({
                           <p className="text-sm leading-relaxed text-[var(--md-on-surface-variant)]">
                             {comment.content}
                           </p>
-                        </motion.div>
+                        </m.div>
                       );
                     })}
                   </AnimatePresence>
@@ -401,14 +396,11 @@ export function DocumentDetailClient({
           <aside className="lg:col-span-4 flex flex-col gap-5 lg:sticky lg:top-24">
             {/* Bookmark & Download Actions */}
             <div className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col gap-3 md-elevation-1">
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.96 }}
-                transition={SPRING_SNAPPY}
                 onClick={handleToggleBookmark}
                 disabled={bookmarkBusy}
-                className={`w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full text-sm font-semibold transition-[background-color,border-color,color] duration-200 cursor-pointer ${
+                className={`w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full text-sm font-semibold active:scale-[0.97] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer ${
                   doc.isBookmarked
                     ? "bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)]"
                     : "bg-[var(--md-surface)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-[var(--md-on-surface)]"
@@ -418,21 +410,18 @@ export function DocumentDetailClient({
                 <span>
                   {doc.isBookmarked ? t.detail.bookmarkedAction : t.detail.bookmarkAction}
                 </span>
-              </motion.button>
+              </button>
 
-              <motion.a
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.97 }}
-                transition={SPRING_SNAPPY}
+              <a
                 href={`/api/documents/${doc.id}/file?download=1`}
                 onClick={() =>
                   setDoc((prev) => ({ ...prev, downloadCount: prev.downloadCount + 1 }))
                 }
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 transition-[opacity] duration-200 md-elevation-1"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 active:scale-[0.98] transition-[opacity,transform] duration-150 md-elevation-1"
               >
                 <DownloadIcon className="w-4 h-4" />
                 <span>{t.detail.downloadPdf}</span>
-              </motion.a>
+              </a>
             </div>
 
             {/* Rating Card */}
@@ -451,18 +440,15 @@ export function DocumentDetailClient({
 
               <div className="flex items-center gap-1" role="group" aria-label={t.detail.yourRating}>
                 {[1, 2, 3, 4, 5].map((star) => (
-                  <motion.button
+                  <button
                     key={star}
                     type="button"
-                    whileHover={{ scale: 1.18 }}
-                    whileTap={{ scale: 0.88 }}
-                    transition={SPRING_SNAPPY}
                     disabled={ratingBusy}
                     onMouseEnter={() => setHoverStar(star)}
                     onMouseLeave={() => setHoverStar(null)}
                     onClick={() => handleRate(star)}
                     aria-label={`${star} / 5`}
-                    className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full hover:bg-[var(--md-surface-container)] transition-[background-color] duration-150 cursor-pointer"
+                    className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full hover:bg-[var(--md-surface-container)] hover:scale-110 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer"
                   >
                     <RatingStarIcon
                       className={`w-6 h-6 ${
@@ -472,7 +458,7 @@ export function DocumentDetailClient({
                       }`}
                       filled={star <= activeStarPreview}
                     />
-                  </motion.button>
+                  </button>
                 ))}
               </div>
               {doc.userRating ? (

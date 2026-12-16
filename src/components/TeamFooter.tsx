@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { TEAM_MEMBERS } from "@/lib/constants";
 import { useApp } from "./AppProvider";
 import { WordRevealHeading } from "./WordRevealHeading";
@@ -29,15 +28,10 @@ export function TeamFooter() {
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-            {TEAM_MEMBERS.map((member, index) => (
-              <motion.div
+            {TEAM_MEMBERS.map((member) => (
+              <div
                 key={member.name}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.35, delay: index * 0.06 }}
-                whileHover={{ y: -2 }}
-                className="rounded-[20px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)]/80 p-5 flex items-start gap-3.5"
+                className="rounded-[20px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)]/80 p-5 flex items-start gap-3.5 hover:-translate-y-0.5 transition-transform duration-150"
               >
                 <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] font-mono text-sm font-bold shrink-0">
                   {member.order}
@@ -50,7 +44,7 @@ export function TeamFooter() {
                     {locale === "id" ? member.roleId : member.roleEn}
                   </p>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>
@@ -69,16 +63,16 @@ export function TeamFooter() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-[var(--md-on-surface-variant)]">
-            <Link href="/" className="hover:text-[var(--md-primary)] py-1">
+            <Link href="/" prefetch={false} className="hover:text-[var(--md-primary)] py-1">
               {t.nav.catalog}
             </Link>
-            <Link href="/library" className="hover:text-[var(--md-primary)] py-1">
+            <Link href="/library" prefetch={false} className="hover:text-[var(--md-primary)] py-1">
               {t.nav.library}
             </Link>
-            <Link href="/manage" className="hover:text-[var(--md-primary)] py-1">
+            <Link href="/manage" prefetch={false} className="hover:text-[var(--md-primary)] py-1">
               {t.nav.manage}
             </Link>
-            <Link href="/auth" className="hover:text-[var(--md-primary)] py-1">
+            <Link href="/auth" prefetch={false} className="hover:text-[var(--md-primary)] py-1">
               {t.nav.login}
             </Link>
           </div>

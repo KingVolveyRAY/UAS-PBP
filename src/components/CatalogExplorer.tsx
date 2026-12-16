@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { AnimatePresence, motion } from "motion/react";
+import { m } from "motion/react";
 import { DOCUMENT_CATEGORIES, FST_PROGRAMS, PAGE_SIZE_DEFAULT } from "@/lib/constants";
 import type { DocumentCardItem } from "@/lib/documents";
 import { CATEGORY_LABELS, PRODI_LABELS } from "@/lib/i18n";
@@ -42,7 +42,7 @@ export function CatalogExplorer({
   const [availableYears, setAvailableYears] = useState<number[]>(
     initialDocuments.availableYears
   );
-  const [stats, setStats] = useState<RepositoryStatsData>(initialStats);
+  const [stats] = useState<RepositoryStatsData>(initialStats);
 
   const [searchInput, setSearchInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
@@ -53,14 +53,22 @@ export function CatalogExplorer({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Refresh ScrollTrigger whenever catalog list height changes dynamically
   useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  // Refresh ScrollTrigger only when scroll triggers exist and items count changes
+  useEffect(() => {
+    if (ScrollTrigger.getAll().length === 0) return;
     const rafId = requestAnimationFrame(() => {
       ScrollTrigger.refresh();
     });
     return () => cancelAnimationFrame(rafId);
-  }, [items, page, loading]);
+  }, [items.length, page]);
 
   const fetchCatalog = useCallback(
     async (opts: {
@@ -71,6 +79,10 @@ export function CatalogExplorer({
       sort: string;
       page: number;
     }) => {
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setLoading(true);
       setError(null);
       try {
@@ -83,10 +95,10 @@ export function CatalogExplorer({
         params.set("page", String(opts.page));
         params.set("limit", String(PAGE_SIZE_DEFAULT));
 
-        const [docsRes, statsRes] = await Promise.all([
-          fetch(`/api/documents?${params.toString()}`, { cache: "no-store" }),
-          fetch("/api/statistics", { cache: "no-store" }),
-        ]);
+        const docsRes = await fetch(`/api/documents?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
 
         if (!docsRes.ok) {
           throw new Error("Failed to fetch documents");
@@ -100,20 +112,20 @@ export function CatalogExplorer({
           availableYears: number[];
         };
 
+        if (controller.signal.aborted) return;
+
         setItems(docsData.items);
         setTotal(docsData.total);
         setPage(docsData.page);
         setTotalPages(docsData.totalPages);
         setAvailableYears(docsData.availableYears);
-
-        if (statsRes.ok) {
-          const statsData = (await statsRes.json()) as RepositoryStatsData;
-          setStats(statsData);
-        }
-      } catch {
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         setError(t.states.errorTitle);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     },
     [t.states.errorTitle]
@@ -209,7 +221,7 @@ export function CatalogExplorer({
             <div className="flex flex-col gap-4">
               <form
                 onSubmit={handleSearchSubmit}
-                className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-[22px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/85 focus-within:border-[var(--md-primary)] md-elevation-1 transition-[border-color] duration-200"
+                className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-[22px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/85 focus-within:border-[var(--md-primary)] md-elevation-1 transition-[border-color] duration-150"
               >
                 <label htmlFor="hero-search" className="sr-only">
                   {t.hero.searchPlaceholder}
@@ -225,54 +237,40 @@ export function CatalogExplorer({
                     className="w-full min-h-[44px] bg-transparent text-sm sm:text-base text-[var(--md-on-surface)] placeholder:text-[var(--md-on-surface-variant)]/80 focus:outline-none"
                   />
                 </div>
-                <motion.button
+                <button
                   type="submit"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={SPRING_SNAPPY}
-                  className="min-h-[46px] px-6 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 transition-[opacity] duration-200 md-elevation-1 shrink-0 cursor-pointer"
+                  className="min-h-[46px] px-6 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 active:scale-[0.97] transition-[opacity,transform] duration-150 md-elevation-1 shrink-0 cursor-pointer"
                 >
                   {t.hero.searchAction}
-                </motion.button>
+                </button>
               </form>
 
               <div className="flex flex-wrap items-center gap-3">
-                <motion.div
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={SPRING_SNAPPY}
+                <Link
+                  href={user ? "/manage" : "/auth"}
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-sm font-semibold hover:opacity-92 hover:-translate-y-0.5 active:scale-[0.97] transition-[opacity,transform] duration-150 md-elevation-1"
                 >
-                  <Link
-                    href={user ? "/manage" : "/auth"}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-sm font-semibold hover:opacity-92 transition-[opacity] duration-200 md-elevation-1"
-                  >
-                    <UploadIcon className="w-4 h-4" />
-                    <span>{t.hero.uploadPrompt}</span>
-                  </Link>
-                </motion.div>
-                <motion.div
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={SPRING_SNAPPY}
+                  <UploadIcon className="w-4 h-4" />
+                  <span>{t.hero.uploadPrompt}</span>
+                </Link>
+                <a
+                  href="#catalog-list"
+                  className="inline-flex items-center min-h-[44px] px-5 rounded-full border border-[var(--md-outline-variant)] bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] text-sm font-medium text-[var(--md-on-surface)] hover:-translate-y-0.5 active:scale-[0.97] transition-[background-color,border-color,transform] duration-150"
                 >
-                  <a
-                    href="#catalog-list"
-                    className="inline-flex items-center min-h-[44px] px-5 rounded-full border border-[var(--md-outline-variant)] bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] text-sm font-medium text-[var(--md-on-surface)] transition-[background-color,border-color] duration-200"
-                  >
-                    {t.hero.browseAll}
-                  </a>
-                </motion.div>
+                  {t.hero.browseAll}
+                </a>
               </div>
             </div>
           </div>
 
           {/* Right Editorial Summary & Latest Entry */}
           <div className="lg:col-span-5 flex flex-col gap-4">
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
+            <m.div
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              whileHover={{ y: -3 }}
               transition={SPRING_SNAPPY}
+              whileHover={{ y: -3 }}
               className="rounded-[24px] bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] border border-[var(--md-primary)]/25 p-6 md-card-interactive"
             >
               <div className="text-xs font-semibold uppercase tracking-wider opacity-80">
@@ -289,15 +287,15 @@ export function CatalogExplorer({
                 </span>
                 <span className="text-sm font-medium">{t.hero.prodiCountSuffix}</span>
               </div>
-            </motion.div>
+            </m.div>
 
             {featuredDocument ? (
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
+              <m.div
+                initial={{ opacity: 0, y: 14 }}
                 animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -4 }}
-                transition={{ ...SPRING_SNAPPY, delay: 0.06 }}
-                className="flex-1 flex flex-col justify-between rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 hover:border-[var(--md-primary)]/50 transition-[border-color,box-shadow] duration-200 p-6 md-card-interactive"
+                transition={{ ...SPRING_SNAPPY, delay: 0.04 }}
+                whileHover={{ y: -3 }}
+                className="flex-1 flex flex-col justify-between rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 hover:border-[var(--md-primary)]/50 transition-[border-color,box-shadow] duration-150 p-6 md-card-interactive"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--md-tertiary)] mb-2.5">
@@ -309,7 +307,8 @@ export function CatalogExplorer({
                   <h2 className="font-serif text-xl sm:text-2xl font-semibold leading-snug text-[var(--md-on-surface)]">
                     <Link
                       href={`/documents/${featuredDocument.id}`}
-                      className="hover:text-[var(--md-primary)] transition-[color] duration-200"
+                      prefetch={false}
+                      className="hover:text-[var(--md-primary)] transition-[color] duration-150"
                     >
                       {featuredDocument.title}
                     </Link>
@@ -327,21 +326,16 @@ export function CatalogExplorer({
                     {PRODI_LABELS[locale][featuredDocument.programStudi] ||
                       featuredDocument.programStudi}
                   </span>
-                  <motion.div
-                    whileHover={{ scale: 1.03 }}
-                    whileTap={{ scale: 0.96 }}
-                    transition={SPRING_SNAPPY}
+                  <Link
+                    href={`/documents/${featuredDocument.id}`}
+                    prefetch={false}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full bg-[var(--md-surface)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-xs font-semibold text-[var(--md-on-surface)] active:scale-[0.97] transition-[background-color,transform] duration-150"
                   >
-                    <Link
-                      href={`/documents/${featuredDocument.id}`}
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full bg-[var(--md-surface)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-xs font-semibold text-[var(--md-on-surface)] transition-[background-color] duration-200"
-                    >
-                      <PdfIcon className="w-4 h-4 text-[var(--md-primary)]" />
-                      <span>{t.hero.openDocument}</span>
-                    </Link>
-                  </motion.div>
+                    <PdfIcon className="w-4 h-4 text-[var(--md-primary)]" />
+                    <span>{t.hero.openDocument}</span>
+                  </Link>
                 </div>
-              </motion.div>
+              </m.div>
             ) : null}
           </div>
         </section>
@@ -361,20 +355,17 @@ export function CatalogExplorer({
             </div>
 
             {hasActiveFilter ? (
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.96 }}
-                transition={SPRING_SNAPPY}
                 onClick={resetAllFilters}
-                className="self-start md:self-auto min-h-[44px] px-4 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-semibold cursor-pointer"
+                className="self-start md:self-auto min-h-[44px] px-4 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-semibold active:scale-95 transition-transform duration-150 cursor-pointer"
               >
                 {t.filters.resetFilters}
-              </motion.button>
+              </button>
             ) : null}
           </div>
 
-          {/* Filter Surface Panel with Shared LayoutId Pills */}
+          {/* Fast Filter Surface Panel */}
           <div className="rounded-[24px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/75 p-4 sm:p-5 mb-7 flex flex-col gap-4 md-elevation-1">
             {/* Category Chips */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -387,29 +378,20 @@ export function CatalogExplorer({
               ].map((chip) => {
                 const active = category === chip.key;
                 return (
-                  <motion.button
+                  <button
                     key={chip.key || "all-cats"}
                     type="button"
-                    whileTap={{ scale: 0.96 }}
-                    transition={SPRING_SNAPPY}
                     onClick={() =>
                       applyCategory(chip.key && chip.key === category ? "" : chip.key)
                     }
-                    className={`relative z-10 shrink-0 min-h-[44px] px-4 rounded-full text-xs sm:text-sm font-semibold transition-[color,background-color] duration-200 cursor-pointer ${
+                    className={`shrink-0 min-h-[44px] px-4 rounded-full text-xs sm:text-sm font-semibold active:scale-95 transition-[background-color,color,transform] duration-150 cursor-pointer ${
                       active
-                        ? "text-[var(--md-on-primary)]"
+                        ? "bg-[var(--md-primary)] text-[var(--md-on-primary)] md-elevation-1"
                         : "bg-[var(--md-surface-container)] text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)]"
                     }`}
                   >
-                    {active ? (
-                      <motion.span
-                        layoutId="category-active-pill"
-                        transition={SPRING_SNAPPY}
-                        className="absolute inset-0 -z-10 rounded-full bg-[var(--md-primary)] md-elevation-1"
-                      />
-                    ) : null}
                     {chip.label}
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
@@ -426,31 +408,22 @@ export function CatalogExplorer({
                 ].map((chip) => {
                   const active = programStudi === chip.key;
                   return (
-                    <motion.button
+                    <button
                       key={chip.key || "all-prodi"}
                       type="button"
-                      whileTap={{ scale: 0.96 }}
-                      transition={SPRING_SNAPPY}
                       onClick={() =>
                         applyProgram(
                           chip.key && chip.key === programStudi ? "" : chip.key
                         )
                       }
-                      className={`relative z-10 shrink-0 min-h-[40px] px-3.5 rounded-xl text-xs font-semibold transition-[color,background-color] duration-200 cursor-pointer ${
+                      className={`shrink-0 min-h-[40px] px-3.5 rounded-xl text-xs font-semibold active:scale-95 transition-[background-color,color,border-color,transform] duration-150 cursor-pointer ${
                         active
-                          ? "text-[var(--md-on-secondary-container)]"
+                          ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] border border-transparent"
                           : "bg-[var(--md-surface)] border border-[var(--md-outline-variant)]/70 text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)]"
                       }`}
                     >
-                      {active ? (
-                        <motion.span
-                          layoutId="prodi-active-pill"
-                          transition={SPRING_SNAPPY}
-                          className="absolute inset-0 -z-10 rounded-xl bg-[var(--md-secondary-container)]"
-                        />
-                      ) : null}
                       {chip.label}
-                    </motion.button>
+                    </button>
                   );
                 })}
               </div>
@@ -519,117 +492,93 @@ export function CatalogExplorer({
             </span>
           </div>
 
-          {/* UI States: Loading / Error / Empty / Results */}
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="loading"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                role="status"
-                aria-live="polite"
-                className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5"
-              >
-                <span className="sr-only">{t.states.loadingTitle}</span>
-                {[0, 1, 2, 3].map((slot) => (
-                  <div
-                    key={slot}
-                    className="h-60 rounded-[22px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/50 animate-pulse p-6 flex flex-col justify-between"
-                  >
-                    <div className="flex gap-2">
-                      <div className="h-6 w-20 rounded-full bg-[var(--md-surface-high)]" />
-                      <div className="h-6 w-32 rounded-lg bg-[var(--md-surface-high)]" />
-                    </div>
-                    <div className="space-y-2.5">
-                      <div className="h-6 w-4/5 rounded bg-[var(--md-surface-high)]" />
-                      <div className="h-4 w-1/2 rounded bg-[var(--md-surface-high)]" />
-                      <div className="h-12 w-full rounded bg-[var(--md-surface-high)]" />
-                    </div>
-                    <div className="h-10 w-36 rounded-full bg-[var(--md-surface-high)]" />
+          {/* Instant Non-Blocking UI States */}
+          {loading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5"
+            >
+              <span className="sr-only">{t.states.loadingTitle}</span>
+              {[0, 1, 2, 3].map((slot) => (
+                <div
+                  key={slot}
+                  className="h-56 rounded-[22px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/50 animate-pulse p-6 flex flex-col justify-between"
+                >
+                  <div className="flex gap-2">
+                    <div className="h-6 w-20 rounded-full bg-[var(--md-surface-high)]" />
+                    <div className="h-6 w-32 rounded-lg bg-[var(--md-surface-high)]" />
                   </div>
-                ))}
-              </motion.div>
-            ) : error ? (
-              <motion.div
-                key="error"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                role="alert"
-                className="rounded-[24px] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div>
-                  <h3 className="font-serif text-xl font-semibold">{t.states.errorTitle}</h3>
+                  <div className="space-y-2.5">
+                    <div className="h-6 w-4/5 rounded bg-[var(--md-surface-high)]" />
+                    <div className="h-4 w-1/2 rounded bg-[var(--md-surface-high)]" />
+                  </div>
+                  <div className="h-10 w-36 rounded-full bg-[var(--md-surface-high)]" />
                 </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div
+              role="alert"
+              className="rounded-[24px] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div>
+                <h3 className="font-serif text-xl font-semibold">{t.states.errorTitle}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  fetchCatalog({
+                    q: appliedQuery,
+                    category,
+                    programStudi,
+                    year,
+                    sort,
+                    page,
+                  })
+                }
+                className="min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold active:scale-95 transition-transform duration-150 cursor-pointer"
+              >
+                {t.states.retry}
+              </button>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/70 p-8 sm:p-12 text-center">
+              <h3 className="font-serif text-2xl font-semibold text-[var(--md-on-surface)]">
+                {t.states.emptyTitle}
+              </h3>
+              <p className="mt-2 text-sm text-[var(--md-on-surface-variant)] max-w-md mx-auto">
+                {t.states.emptyBody}
+              </p>
+              {hasActiveFilter ? (
                 <button
                   type="button"
-                  onClick={() =>
-                    fetchCatalog({
-                      q: appliedQuery,
-                      category,
-                      programStudi,
-                      year,
-                      sort,
-                      page,
-                    })
-                  }
-                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold cursor-pointer"
+                  onClick={resetAllFilters}
+                  className="mt-5 min-h-[44px] px-6 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold active:scale-95 transition-transform duration-150 cursor-pointer"
                 >
-                  {t.states.retry}
+                  {t.filters.resetFilters}
                 </button>
-              </motion.div>
-            ) : items.length === 0 ? (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/70 p-8 sm:p-12 text-center"
-              >
-                <h3 className="font-serif text-2xl font-semibold text-[var(--md-on-surface)]">
-                  {t.states.emptyTitle}
-                </h3>
-                <p className="mt-2 text-sm text-[var(--md-on-surface-variant)] max-w-md mx-auto">
-                  {t.states.emptyBody}
-                </p>
-                {hasActiveFilter ? (
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    className="mt-5 min-h-[44px] px-6 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold cursor-pointer"
-                  >
-                    {t.filters.resetFilters}
-                  </button>
-                ) : null}
-              </motion.div>
-            ) : (
-              <motion.div
-                key={`results-${page}-${category}-${programStudi}-${year}-${sort}-${appliedQuery}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-                className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5"
-              >
-                {items.map((doc, idx) => (
-                  <DocumentCard
-                    key={doc.id}
-                    document={doc}
-                    index={idx}
-                    featured={showFeaturedCard && idx === 0}
-                    onBookmarkChanged={(docId, bookmarked) => {
-                      setItems((prev) =>
-                        prev.map((d) =>
-                          d.id === docId ? { ...d, isBookmarked: bookmarked } : d
-                        )
-                      );
-                    }}
-                  />
-                ))}
-              </motion.div>
-            )}
-          </AnimatePresence>
+              ) : null}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+              {items.map((doc, idx) => (
+                <DocumentCard
+                  key={doc.id}
+                  document={doc}
+                  index={idx}
+                  featured={showFeaturedCard && idx === 0}
+                  onBookmarkChanged={(docId, bookmarked) => {
+                    setItems((prev) =>
+                      prev.map((d) =>
+                        d.id === docId ? { ...d, isBookmarked: bookmarked } : d
+                      )
+                    );
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
           {/* Pagination */}
           {totalPages > 1 ? (
@@ -637,10 +586,8 @@ export function CatalogExplorer({
               aria-label="Pagination"
               className="mt-8 flex flex-wrap items-center justify-center gap-2"
             >
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={SPRING_SNAPPY}
                 disabled={page <= 1}
                 onClick={() => {
                   const prevPage = Math.max(1, page - 1);
@@ -648,37 +595,33 @@ export function CatalogExplorer({
                   runQuery({ page: prevPage });
                   document.getElementById("catalog-list")?.scrollIntoView({ behavior: "smooth" });
                 }}
-                className="min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-sm font-medium text-[var(--md-on-surface)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-sm font-medium text-[var(--md-on-surface)] disabled:opacity-40 active:scale-95 transition-transform duration-150 cursor-pointer disabled:cursor-not-allowed"
               >
                 {t.filters.previous}
-              </motion.button>
+              </button>
 
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                <motion.button
+                <button
                   key={pageNum}
                   type="button"
-                  whileTap={{ scale: 0.92 }}
-                  transition={SPRING_SNAPPY}
                   aria-current={pageNum === page ? "page" : undefined}
                   onClick={() => {
                     setPage(pageNum);
                     runQuery({ page: pageNum });
                     document.getElementById("catalog-list")?.scrollIntoView({ behavior: "smooth" });
                   }}
-                  className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-mono font-semibold transition-[background-color,color,border-color] duration-200 cursor-pointer ${
+                  className={`min-h-[44px] min-w-[44px] px-3 rounded-full text-sm font-mono font-semibold active:scale-95 transition-[background-color,color,border-color,transform] duration-150 cursor-pointer ${
                     pageNum === page
                       ? "bg-[var(--md-primary)] text-[var(--md-on-primary)] md-elevation-1"
                       : "bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] text-[var(--md-on-surface)] border border-[var(--md-outline-variant)]/70"
                   }`}
                 >
                   {pageNum}
-                </motion.button>
+                </button>
               ))}
 
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={SPRING_SNAPPY}
                 disabled={page >= totalPages}
                 onClick={() => {
                   const nextPage = Math.min(totalPages, page + 1);
@@ -686,10 +629,10 @@ export function CatalogExplorer({
                   runQuery({ page: nextPage });
                   document.getElementById("catalog-list")?.scrollIntoView({ behavior: "smooth" });
                 }}
-                className="min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-sm font-medium text-[var(--md-on-surface)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)] text-sm font-medium text-[var(--md-on-surface)] disabled:opacity-40 active:scale-95 transition-transform duration-150 cursor-pointer disabled:cursor-not-allowed"
               >
                 {t.filters.next}
-              </motion.button>
+              </button>
             </nav>
           ) : null}
         </section>

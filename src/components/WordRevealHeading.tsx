@@ -43,27 +43,27 @@ export function WordRevealHeading({
       if (eager) {
         gsap.fromTo(
           targets,
-          { yPercent: 110, opacity: 0 },
+          { yPercent: 100, opacity: 0, willChange: "transform" },
           {
             yPercent: 0,
             opacity: 1,
-            duration: 0.65,
-            stagger: 0.055,
+            duration: 0.42,
+            stagger: 0.035,
             ease: "power3.out",
-            clearProps: "transform",
+            clearProps: "transform,willChange",
           }
         );
       } else {
         gsap.fromTo(
           targets,
-          { yPercent: 110, opacity: 0 },
+          { yPercent: 105, opacity: 0, willChange: "transform" },
           {
             yPercent: 0,
             opacity: 1,
-            duration: 0.65,
-            stagger: 0.055,
+            duration: 0.52,
+            stagger: 0.045,
             ease: "power3.out",
-            clearProps: "transform",
+            clearProps: "transform,willChange",
             scrollTrigger: {
               trigger: root,
               start: "top 92%",
@@ -85,9 +85,7 @@ export function WordRevealHeading({
             key={`${word}-${index}`}
             className="inline-block overflow-hidden align-bottom pb-[0.14em] -mb-[0.14em] mr-[0.28em] last:mr-0"
           >
-            <span className="word-reveal-item inline-block will-change-transform">
-              {word}
-            </span>
+            <span className="word-reveal-item inline-block">{word}</span>
           </span>
         ))}
       </span>

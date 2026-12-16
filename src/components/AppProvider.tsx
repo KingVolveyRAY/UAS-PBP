@@ -8,7 +8,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { MotionConfig } from "motion/react";
+import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { DICTIONARY, type Locale } from "@/lib/i18n";
 
 export type ThemeMode = "light" | "dark";
@@ -28,6 +28,7 @@ interface AppContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
   user: AuthUserState | null;
+  authReady: boolean;
   setUser: (user: AuthUserState | null) => void;
   refreshUser: () => Promise<void>;
   t: (typeof DICTIONARY)[Locale];
@@ -60,10 +61,10 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({
   children,
-  initialUser,
+  initialUser = null,
 }: {
   children: React.ReactNode;
-  initialUser: AuthUserState | null;
+  initialUser?: AuthUserState | null;
 }) {
   const locale = useSyncExternalStore<Locale>(
     subscribeSettings,
@@ -75,7 +76,13 @@ export function AppProvider({
     getThemeSnapshot,
     () => "light"
   );
-  const [user, setUser] = useState<AuthUserState | null>(initialUser);
+  const [user, setUserState] = useState<AuthUserState | null>(initialUser);
+  const [authReady, setAuthReady] = useState<boolean>(initialUser !== null);
+
+  const setUser = useCallback((next: AuthUserState | null) => {
+    setUserState(next);
+    setAuthReady(true);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -84,6 +91,27 @@ export function AppProvider({
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
+
+  useEffect(() => {
+    if (initialUser !== null) return;
+    const controller = new AbortController();
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : { user: null }))
+      .then((data: { user?: AuthUserState | null }) => {
+        if (!controller.signal.aborted) {
+          setUserState(data.user ?? null);
+        }
+      })
+      .catch(() => {
+        // Ignore transient or aborted fetch
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setAuthReady(true);
+        }
+      });
+    return () => controller.abort();
+  }, [initialUser]);
 
   const setLocale = useCallback((loc: Locale) => {
     window.localStorage.setItem("fst_locale", loc);
@@ -105,10 +133,12 @@ export function AppProvider({
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { user: AuthUserState | null };
-        setUser(data.user);
+        setUserState(data.user);
       }
     } catch {
       // Ignore transient network failures
+    } finally {
+      setAuthReady(true);
     }
   }, []);
 
@@ -121,12 +151,15 @@ export function AppProvider({
         theme,
         toggleTheme,
         user,
+        authReady,
         setUser,
         refreshUser,
         t: DICTIONARY[locale],
       }}
     >
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <LazyMotion features={domAnimation} strict>
+        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      </LazyMotion>
     </AppContext.Provider>
   );
 }

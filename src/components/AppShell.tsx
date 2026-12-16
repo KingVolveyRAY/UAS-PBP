@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
 import { useApp } from "./AppProvider";
 import {
   BrandMark,
@@ -18,19 +17,10 @@ import {
   UserIcon,
 } from "./Icons";
 
-const SPRING_SNAPPY = { type: "spring" as const, stiffness: 360, damping: 28 };
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { locale, toggleLocale, theme, toggleTheme, user, setUser, t } = useApp();
-
-  const { scrollYProgress } = useScroll();
-  const progressScaleX = useSpring(scrollYProgress, {
-    stiffness: 220,
-    damping: 32,
-    restDelta: 0.001,
-  });
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -102,16 +92,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-col gap-6">
           <Link
             href="/"
-            className="group flex flex-col xl:flex-row items-center gap-2 xl:gap-3 px-1 xl:px-2 py-1.5 rounded-2xl text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/45 transition-[background-color] duration-200"
+            prefetch={false}
+            className="group flex flex-col xl:flex-row items-center gap-2 xl:gap-3 px-1 xl:px-2 py-1.5 rounded-2xl text-[var(--md-primary)] hover:bg-[var(--md-primary-container)]/45 active:scale-[0.98] transition-[background-color,transform] duration-150"
           >
-            <motion.span
-              whileHover={{ rotate: -6, scale: 1.06 }}
-              whileTap={{ scale: 0.94 }}
-              transition={SPRING_SNAPPY}
-              className="inline-flex shrink-0"
-            >
+            <span className="inline-flex shrink-0 transition-transform duration-150 group-hover:scale-105">
               <BrandMark className="w-8 h-8" />
-            </motion.span>
+            </span>
             <div className="hidden xl:flex flex-col leading-tight">
               <span className="font-serif text-lg font-semibold tracking-tight text-[var(--md-on-surface)]">
                 {t.brand.name}
@@ -129,34 +115,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.key}
                   href={item.href}
+                  prefetch={false}
                   aria-current={item.active ? "page" : undefined}
-                  className={`relative group flex flex-col xl:flex-row items-center xl:justify-start justify-center gap-1 xl:gap-3.5 min-h-[48px] px-1 xl:px-4 py-2 rounded-2xl xl:rounded-full text-xs xl:text-sm font-medium transition-[color,background-color] duration-200 ${
+                  className={`relative group flex flex-col xl:flex-row items-center xl:justify-start justify-center gap-1 xl:gap-3.5 min-h-[48px] px-1 xl:px-4 py-2 rounded-2xl xl:rounded-full text-xs xl:text-sm font-medium active:scale-[0.98] transition-[color,background-color,transform] duration-150 ${
                     item.active
-                      ? "text-[var(--md-on-secondary-container)] font-semibold"
+                      ? "xl:bg-[var(--md-secondary-container)] xl:md-elevation-1 text-[var(--md-on-secondary-container)] font-semibold"
                       : "text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container)] hover:text-[var(--md-on-surface)]"
                   }`}
                 >
-                  {item.active ? (
-                    <motion.span
-                      layoutId="desktop-nav-active-pill"
-                      transition={SPRING_SNAPPY}
-                      className="hidden xl:block absolute inset-0 rounded-full bg-[var(--md-secondary-container)] -z-10 md-elevation-1"
-                    />
-                  ) : null}
                   <span
-                    className={`relative flex items-center justify-center w-14 h-8 xl:w-auto xl:h-auto rounded-full transition-[background-color,color] duration-200 ${
+                    className={`relative flex items-center justify-center w-14 h-8 xl:w-auto xl:h-auto rounded-full transition-[background-color,color] duration-150 ${
                       item.active
-                        ? "text-[var(--md-on-secondary-container)]"
+                        ? "bg-[var(--md-secondary-container)] xl:bg-transparent text-[var(--md-on-secondary-container)]"
                         : "group-hover:bg-[var(--md-surface-high)] xl:group-hover:bg-transparent"
                     }`}
                   >
-                    {item.active ? (
-                      <motion.span
-                        layoutId="tablet-nav-active-pill"
-                        transition={SPRING_SNAPPY}
-                        className="xl:hidden absolute inset-0 rounded-full bg-[var(--md-secondary-container)] -z-10"
-                      />
-                    ) : null}
                     <Icon className="w-5 h-5 shrink-0" />
                   </span>
                   <span className="xl:hidden text-center leading-tight">
@@ -182,21 +155,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {user.role}
                 </span>
               </div>
-              <motion.button
+              <button
                 type="button"
-                whileTap={{ scale: 0.97 }}
-                transition={SPRING_SNAPPY}
                 onClick={handleLogout}
-                className="flex flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 min-h-[44px] px-2 xl:px-4 rounded-full text-xs xl:text-sm font-medium text-[var(--md-tertiary)] hover:bg-[var(--md-tertiary-container)]/65 transition-[background-color] duration-200 cursor-pointer"
+                className="flex flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 min-h-[44px] px-2 xl:px-4 rounded-full text-xs xl:text-sm font-medium text-[var(--md-tertiary)] hover:bg-[var(--md-tertiary-container)]/65 active:scale-[0.97] transition-[background-color,transform] duration-150 cursor-pointer"
               >
                 <UserIcon className="w-5 h-5 shrink-0" />
                 <span>{t.nav.logout}</span>
-              </motion.button>
+              </button>
             </div>
           ) : (
             <Link
               href="/auth"
-              className="flex flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 min-h-[44px] px-2 xl:px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs xl:text-sm font-semibold hover:opacity-92 transition-[opacity] duration-200 md-elevation-1"
+              prefetch={false}
+              className="flex flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 min-h-[44px] px-2 xl:px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs xl:text-sm font-semibold hover:opacity-92 active:scale-[0.98] transition-[opacity,transform] duration-150 md-elevation-1"
             >
               <UserIcon className="w-5 h-5 shrink-0" />
               <span>{t.nav.login}</span>
@@ -205,12 +177,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Top App Bar (All Devices) + GPU Scroll Reading Progress */}
-      <header className="sticky top-0 z-20 md:pl-[88px] xl:pl-[236px] bg-[var(--md-surface)]/92 backdrop-blur-md border-b border-[var(--md-outline-variant)]/60">
+      {/* Top App Bar (Solid high-speed surface on mobile, light translucent on desktop) */}
+      <header className="sticky top-0 z-20 md:pl-[88px] xl:pl-[236px] bg-[var(--md-surface)] md:bg-[var(--md-surface)]/95 border-b border-[var(--md-outline-variant)]/60">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 shrink">
             <Link
               href="/"
+              prefetch={false}
               className="md:hidden flex items-center gap-1.5 text-[var(--md-primary)] min-w-0"
             >
               <BrandMark className="w-6 h-6 shrink-0" />
@@ -225,13 +198,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Language Switcher (ID / EN) */}
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.95 }}
-              transition={SPRING_SNAPPY}
               onClick={toggleLocale}
               aria-label={`${t.nav.language}: ${locale.toUpperCase()}`}
-              className="inline-flex items-center gap-1 min-h-[44px] px-2.5 sm:px-3.5 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)]/80 text-[11px] sm:text-xs font-semibold tracking-wide text-[var(--md-on-surface)] transition-[background-color,border-color] duration-200 cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[44px] px-2.5 sm:px-3.5 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)]/80 text-[11px] sm:text-xs font-semibold tracking-wide text-[var(--md-on-surface)] active:scale-95 transition-[background-color,border-color,transform] duration-150 cursor-pointer"
             >
               <GlobeIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--md-primary)] shrink-0" />
               <span className={locale === "id" ? "text-[var(--md-primary)] font-bold" : "opacity-60"}>
@@ -241,52 +212,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className={locale === "en" ? "text-[var(--md-primary)] font-bold" : "opacity-60"}>
                 EN
               </span>
-            </motion.button>
+            </button>
 
             {/* Theme Switcher (Light / Dark) */}
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.92 }}
-              transition={SPRING_SNAPPY}
               onClick={toggleTheme}
               aria-label={theme === "light" ? t.nav.themeDark : t.nav.themeLight}
               title={theme === "light" ? t.nav.themeDark : t.nav.themeLight}
-              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)]/80 text-[var(--md-on-surface)] transition-[background-color,border-color] duration-200 cursor-pointer overflow-hidden"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)]/80 text-[var(--md-on-surface)] active:scale-92 transition-[background-color,border-color,transform] duration-150 cursor-pointer"
             >
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={theme}
-                  initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                  exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                  transition={{ duration: 0.18 }}
-                  className="inline-flex"
-                >
-                  {theme === "light" ? (
-                    <MoonIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                  ) : (
-                    <SunIcon className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--md-tertiary)]" />
-                  )}
-                </motion.span>
-              </AnimatePresence>
-            </motion.button>
+              {theme === "light" ? (
+                <MoonIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+              ) : (
+                <SunIcon className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--md-tertiary)]" />
+              )}
+            </button>
 
             {/* Mobile quick account button */}
             <div className="md:hidden">
               {user ? (
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.95 }}
-                  transition={SPRING_SNAPPY}
                   onClick={handleLogout}
-                  className="inline-flex items-center min-h-[44px] px-3 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] px-3 rounded-full bg-[var(--md-tertiary-container)] text-[var(--md-on-tertiary-container)] text-xs font-semibold active:scale-95 transition-transform duration-150 cursor-pointer"
                 >
                   {t.nav.logout}
-                </motion.button>
+                </button>
               ) : (
                 <Link
                   href="/auth"
-                  className="inline-flex items-center min-h-[44px] px-3.5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold"
+                  prefetch={false}
+                  className="inline-flex items-center min-h-[44px] px-3.5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-xs font-semibold active:scale-95 transition-transform duration-150"
                 >
                   {t.nav.login}
                 </Link>
@@ -294,13 +251,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </div>
-
-        {/* GPU-Only Scroll Progress Line */}
-        <motion.div
-          aria-hidden="true"
-          style={{ scaleX: progressScaleX }}
-          className="h-[2.5px] w-full origin-left bg-[var(--md-primary)]/85"
-        />
       </header>
 
       {/* Main Content Workspace */}
@@ -320,23 +270,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.key}
                 href={item.href}
+                prefetch={false}
                 aria-current={item.active ? "page" : undefined}
-                className="flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl text-[11px] font-medium text-[var(--md-on-surface-variant)]"
+                className="flex flex-col items-center justify-center gap-0.5 min-h-[52px] rounded-xl text-[11px] font-medium text-[var(--md-on-surface-variant)] active:scale-95 transition-transform duration-100"
               >
                 <span
-                  className={`relative flex items-center justify-center w-14 h-7 rounded-full transition-[color] duration-200 ${
+                  className={`flex items-center justify-center w-14 h-7 rounded-full transition-[background-color,color] duration-150 ${
                     item.active
-                      ? "text-[var(--md-on-secondary-container)]"
+                      ? "bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)]"
                       : "text-[var(--md-on-surface-variant)]"
                   }`}
                 >
-                  {item.active ? (
-                    <motion.span
-                      layoutId="mobile-nav-active-pill"
-                      transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-full bg-[var(--md-secondary-container)] -z-10"
-                    />
-                  ) : null}
                   <Icon className="w-5 h-5" />
                 </span>
                 <span

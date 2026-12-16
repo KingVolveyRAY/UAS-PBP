@@ -13,12 +13,13 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
-    // Reduced-Motion Guard: never instantiate Lenis when user prefers reduced motion
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof window === "undefined") return;
 
-    if (reducedMotion) {
+    // Skip Lenis on reduced-motion OR mobile/touch devices so native OS touch scroll runs at full speed with zero idle RAF loop
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+
+    if (reducedMotion || isCoarsePointer) {
       lenisRef.current = null;
       return;
     }
@@ -54,6 +55,8 @@ export function LenisProvider({ children }: { children: React.ReactNode }) {
       window.scrollTo(0, 0);
     }
 
+    // Refresh ScrollTrigger only if scroll-triggered reveals exist on the active route
+    if (ScrollTrigger.getAll().length === 0) return;
     const rafId = requestAnimationFrame(() => {
       ScrollTrigger.refresh();
     });

@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
 import { useApp } from "@/components/AppProvider";
 import { WordRevealHeading } from "@/components/WordRevealHeading";
 import { TeamFooter } from "@/components/TeamFooter";
@@ -22,43 +21,58 @@ interface AdminUserRow {
   };
 }
 
-const SPRING_SNAPPY = { type: "spring" as const, stiffness: 360, damping: 28 };
-
 export default function AdminPage() {
-  const { locale, user, t } = useApp();
+  const { locale, user, authReady, t } = useApp();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
-  const [loading, setLoading] = useState(Boolean(user && user.role === "ADMIN"));
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadUsers = useCallback(
-    async (silent = false) => {
-      if (!user || user.role !== "ADMIN") return;
-      if (silent) setRefreshing(true);
-      else setLoading(true);
-      try {
-        const res = await fetch(`/api/admin/users?t=${Date.now()}`, {
-          cache: "no-store",
-        });
-        if (!res.ok) throw new Error("Failed");
-        const json = (await res.json()) as { users: AdminUserRow[] };
-        setUsers(json.users);
-        setError(null);
-      } catch {
-        setError(t.states.errorTitle);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [user, t.states.errorTitle]
-  );
+  const fetchAdminUsers = useCallback(async (signal?: AbortSignal) => {
+    const res = await fetch(`/api/admin/users?t=${Date.now()}`, {
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok) throw new Error("Failed");
+    const json = (await res.json()) as { users: AdminUserRow[] };
+    return json.users;
+  }, []);
+
+  const syncUsersManually = useCallback(async () => {
+    if (!user || user.role !== "ADMIN") return;
+    setRefreshing(true);
+    try {
+      const nextUsers = await fetchAdminUsers();
+      setUsers(nextUsers);
+      setError(null);
+    } catch {
+      setError(t.states.errorTitle);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [user, fetchAdminUsers, t.states.errorTitle]);
 
   useEffect(() => {
-    void loadUsers(false);
-  }, [loadUsers]);
+    if (!authReady || !user || user.role !== "ADMIN") return;
+    const controller = new AbortController();
+    fetchAdminUsers(controller.signal)
+      .then((nextUsers) => {
+        if (!controller.signal.aborted) {
+          setUsers(nextUsers);
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!controller.signal.aborted) setError(t.states.errorTitle);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [authReady, user, fetchAdminUsers, t.states.errorTitle]);
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -116,20 +130,18 @@ export default function AdminPage() {
 
           {user?.role === "ADMIN" ? (
             <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-              <motion.button
+              <button
                 type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                transition={SPRING_SNAPPY}
-                onClick={() => void loadUsers(true)}
+                onClick={() => void syncUsersManually()}
                 disabled={refreshing}
-                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-sm font-semibold text-[var(--md-on-surface)] transition-[background-color,border-color] duration-200 cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] border border-[var(--md-outline-variant)] text-sm font-semibold text-[var(--md-on-surface)] active:scale-95 transition-[background-color,border-color,transform] duration-150 cursor-pointer"
               >
                 <RefreshIcon className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
                 <span>{locale === "id" ? "Sinkronkan" : "Sync Users"}</span>
-              </motion.button>
+              </button>
               <Link
                 href="/manage"
+                prefetch={false}
                 className="inline-flex items-center min-h-[44px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold md-elevation-1"
               >
                 {t.nav.manage}
@@ -138,7 +150,16 @@ export default function AdminPage() {
           ) : null}
         </header>
 
-        {!user || user.role !== "ADMIN" ? (
+        {!authReady ? (
+          <div className="space-y-3">
+            {[0, 1, 2].map((s) => (
+              <div
+                key={s}
+                className="h-20 rounded-[20px] bg-[var(--md-surface-container)] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : !user || user.role !== "ADMIN" ? (
           <div className="rounded-[24px] bg-[var(--md-error-container)] text-[var(--md-on-error-container)] p-8 max-w-xl">
             <h2 className="font-serif text-2xl font-semibold mb-2">
               {t.admin.forbiddenTitle}
@@ -146,6 +167,7 @@ export default function AdminPage() {
             <p className="text-sm mb-5">{t.admin.forbiddenBody}</p>
             <Link
               href={user ? "/" : "/auth"}
+              prefetch={false}
               className="inline-flex items-center min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold"
             >
               {user ? t.nav.catalog : t.nav.login}
@@ -195,12 +217,9 @@ export default function AdminPage() {
 
             {/* Mobile Card View (< md) */}
             <div className="grid grid-cols-1 gap-3 md:hidden">
-              {filteredUsers.map((row, idx) => (
-                <motion.div
+              {filteredUsers.map((row) => (
+                <div
                   key={row.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...SPRING_SNAPPY, delay: Math.min(idx * 0.04, 0.2) }}
                   className="rounded-[20px] bg-[var(--md-surface-low)] border border-[var(--md-outline-variant)]/80 p-4 flex flex-col gap-3 md-elevation-1"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -240,7 +259,7 @@ export default function AdminPage() {
                           role: row.role === "ADMIN" ? "USER" : "ADMIN",
                         })
                       }
-                      className="flex-1 min-h-[44px] px-3 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                      className="flex-1 min-h-[44px] px-3 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold disabled:opacity-40 active:scale-95 transition-transform duration-150 cursor-pointer"
                     >
                       {row.role === "ADMIN" ? t.admin.makeUser : t.admin.makeAdmin}
                     </button>
@@ -250,12 +269,12 @@ export default function AdminPage() {
                       onClick={() =>
                         updateUserAccess(row.id, { isActive: !row.isActive })
                       }
-                      className="flex-1 min-h-[44px] px-3 rounded-full bg-[var(--md-surface-container)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                      className="flex-1 min-h-[44px] px-3 rounded-full bg-[var(--md-surface-container)] text-xs font-semibold disabled:opacity-40 active:scale-95 transition-transform duration-150 cursor-pointer"
                     >
                       {row.isActive ? t.admin.suspend : t.admin.activate}
                     </button>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
 
@@ -311,34 +330,30 @@ export default function AdminPage() {
                         </td>
                         <td className="py-3.5 px-5 text-right">
                           <div className="inline-flex items-center gap-2">
-                            <motion.button
+                            <button
                               type="button"
-                              whileTap={{ scale: 0.96 }}
-                              transition={SPRING_SNAPPY}
                               disabled={busyId === row.id || row.id === user.id}
                               onClick={() =>
                                 updateUserAccess(row.id, {
                                   role: row.role === "ADMIN" ? "USER" : "ADMIN",
                                 })
                               }
-                              className="min-h-[40px] px-3.5 rounded-full bg-[var(--md-secondary-container)] hover:bg-[var(--md-primary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold disabled:opacity-40 transition-[background-color] duration-150 cursor-pointer"
+                              className="min-h-[40px] px-3.5 rounded-full bg-[var(--md-secondary-container)] hover:bg-[var(--md-primary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold disabled:opacity-40 active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
                             >
                               {row.role === "ADMIN"
                                 ? t.admin.makeUser
                                 : t.admin.makeAdmin}
-                            </motion.button>
-                            <motion.button
+                            </button>
+                            <button
                               type="button"
-                              whileTap={{ scale: 0.96 }}
-                              transition={SPRING_SNAPPY}
                               disabled={busyId === row.id || row.id === user.id}
                               onClick={() =>
                                 updateUserAccess(row.id, { isActive: !row.isActive })
                               }
-                              className="min-h-[40px] px-3.5 rounded-full border border-[var(--md-outline-variant)] bg-[var(--md-surface)] hover:bg-[var(--md-surface-container)] text-xs font-semibold disabled:opacity-40 transition-[background-color] duration-150 cursor-pointer"
+                              className="min-h-[40px] px-3.5 rounded-full border border-[var(--md-outline-variant)] bg-[var(--md-surface)] hover:bg-[var(--md-surface-container)] text-xs font-semibold disabled:opacity-40 active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
                             >
                               {row.isActive ? t.admin.suspend : t.admin.activate}
-                            </motion.button>
+                            </button>
                           </div>
                         </td>
                       </tr>

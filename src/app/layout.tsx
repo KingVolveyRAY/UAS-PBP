@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Newsreader, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { getSessionUser } from "@/lib/auth";
 import { AppProvider } from "@/components/AppProvider";
 import { LenisProvider } from "@/components/LenisProvider";
 import { AppShell } from "@/components/AppShell";
@@ -30,13 +29,11 @@ export const metadata: Metadata = {
     "Platform Digital Repository Fakultas Sains dan Teknologi untuk menyimpan, menelusuri, dan membaca dokumen akademik PDF secara langsung.",
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const sessionUser = await getSessionUser();
-
   return (
     <html
       lang="id"
@@ -51,19 +48,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="antialiased">
-        <AppProvider
-          initialUser={
-            sessionUser
-              ? {
-                  id: sessionUser.id,
-                  name: sessionUser.name,
-                  email: sessionUser.email,
-                  role: sessionUser.role,
-                  programStudi: sessionUser.programStudi,
-                }
-              : null
-          }
-        >
+        <AppProvider>
           <LenisProvider>
             <AppShell>{children}</AppShell>
           </LenisProvider>

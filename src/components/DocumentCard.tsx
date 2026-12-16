@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { DocumentCardItem } from "@/lib/documents";
 import { CATEGORY_LABELS, PRODI_LABELS } from "@/lib/i18n";
 import { formatFileSize } from "@/lib/format";
@@ -58,17 +58,17 @@ export function DocumentCard({
   }
 
   return (
-    <motion.article
-      initial={{ opacity: 0, y: 20, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.12 }}
+    <m.article
+      initial={{ opacity: 0, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.05 }}
       transition={{
-        ...SPRING_SNAPPY,
-        delay: Math.min(index * 0.055, 0.22),
+        duration: 0.24,
+        ease: [0.22, 1, 0.36, 1],
+        delay: Math.min(index * 0.025, 0.1),
       }}
-      whileHover={{ y: -5 }}
-      whileTap={{ scale: 0.99 }}
-      className={`group relative flex flex-col justify-between rounded-[22px] border border-[var(--md-outline-variant)]/80 bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] hover:border-[var(--md-primary)]/55 transition-[background-color,border-color,box-shadow] duration-200 p-5 sm:p-6 md-card-interactive ${
+      whileHover={{ y: -4, transition: SPRING_SNAPPY }}
+      className={`group relative flex flex-col justify-between rounded-[22px] border border-[var(--md-outline-variant)]/80 bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] hover:border-[var(--md-primary)]/55 transition-[background-color,border-color,box-shadow] duration-150 p-5 sm:p-6 md-card-interactive ${
         featured
           ? "lg:col-span-2 lg:flex-row lg:items-stretch lg:gap-8 bg-[var(--md-surface-container)] border-[var(--md-primary)]/35"
           : ""
@@ -94,11 +94,15 @@ export function DocumentCard({
         </div>
 
         <h3
-          className={`font-serif font-semibold leading-snug text-[var(--md-on-surface)] group-hover:text-[var(--md-primary)] transition-[color] duration-200 ${
+          className={`font-serif font-semibold leading-snug text-[var(--md-on-surface)] group-hover:text-[var(--md-primary)] transition-[color] duration-150 ${
             featured ? "text-2xl sm:text-[1.7rem]" : "text-xl"
           }`}
         >
-          <Link href={`/documents/${doc.id}`} className="hover:underline underline-offset-4">
+          <Link
+            href={`/documents/${doc.id}`}
+            prefetch={false}
+            className="hover:underline underline-offset-4"
+          >
             {doc.title}
           </Link>
         </h3>
@@ -142,48 +146,41 @@ export function DocumentCard({
             : ""
         }`}
       >
-        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} transition={SPRING_SNAPPY}>
-          <Link
-            href={`/documents/${doc.id}`}
-            className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 transition-[opacity] duration-200 md-elevation-1"
-          >
-            <PdfIcon className="w-4 h-4" />
-            <span>{t.card.readPdf}</span>
-          </Link>
-        </motion.div>
+        <Link
+          href={`/documents/${doc.id}`}
+          prefetch={false}
+          className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 active:scale-[0.98] transition-[opacity,transform] duration-150 md-elevation-1"
+        >
+          <PdfIcon className="w-4 h-4" />
+          <span>{t.card.readPdf}</span>
+        </Link>
 
         <div className="flex items-center gap-2">
-          <motion.a
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.96 }}
-            transition={SPRING_SNAPPY}
+          <a
             href={`/api/documents/${doc.id}/file?download=1`}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-full bg-[var(--md-surface-high)] hover:bg-[var(--md-surface-highest)] text-[var(--md-on-surface)] text-xs font-semibold transition-[background-color] duration-200"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-full bg-[var(--md-surface-high)] hover:bg-[var(--md-surface-highest)] text-[var(--md-on-surface)] text-xs font-semibold active:scale-[0.97] transition-[background-color,transform] duration-150"
             title={t.card.download}
           >
             <DownloadIcon className="w-4 h-4" />
             <span>{t.card.download}</span>
-          </motion.a>
+          </a>
 
-          <motion.button
+          <button
             type="button"
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.88 }}
-            transition={SPRING_SNAPPY}
             onClick={handleBookmarkToggle}
             disabled={savingBookmark}
             aria-label={bookmarked ? t.card.bookmarkSaved : t.card.bookmarkAdd}
             title={bookmarked ? t.card.bookmarkSaved : t.card.bookmarkAdd}
-            className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-full border transition-[background-color,border-color,color] duration-200 cursor-pointer ${
+            className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-full border active:scale-90 transition-[background-color,border-color,color,transform] duration-150 cursor-pointer ${
               bookmarked
                 ? "bg-[var(--md-tertiary-container)] border-[var(--md-tertiary)]/60 text-[var(--md-on-tertiary-container)]"
                 : "bg-[var(--md-surface)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-high)]"
             }`}
           >
             <BookmarkIcon className="w-4 h-4" filled={bookmarked} />
-          </motion.button>
+          </button>
         </div>
       </div>
-    </motion.article>
+    </m.article>
   );
 }

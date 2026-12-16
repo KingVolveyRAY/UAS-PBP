@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { motion } from "motion/react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -41,8 +40,8 @@ interface PdfDocProxyLike {
   destroy: () => Promise<void>;
 }
 
-const SPRING_SNAPPY = { type: "spring" as const, stiffness: 380, damping: 28 };
 const ZOOM_STEPS = [0.6, 0.75, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0];
+const BUFFER_RADIUS = 2; // Render currentPage +/- 2 pages (max 5 canvases in GPU memory)
 
 function PdfPageCanvas({
   pdfDoc,
@@ -51,7 +50,8 @@ function PdfPageCanvas({
   rotation,
   fitWidth,
   containerWidth,
-  onVisible,
+  boxWidth,
+  boxHeight,
 }: {
   pdfDoc: PdfDocProxyLike;
   pageNumber: number;
@@ -59,32 +59,16 @@ function PdfPageCanvas({
   rotation: number;
   fitWidth: boolean;
   containerWidth: number;
-  onVisible: (pageNum: number) => void;
+  boxWidth: number;
+  boxHeight: number;
 }) {
-  const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [rendered, setRendered] = useState(false);
 
   useEffect(() => {
-    const el = wrapperRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
-            onVisible(pageNumber);
-          }
-        }
-      },
-      { threshold: [0.45, 0.7] }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [pageNumber, onVisible]);
-
-  useEffect(() => {
     let active = true;
     let renderTask: { promise: Promise<void>; cancel: () => void } | null = null;
+    const canvasForCleanup = canvasRef.current;
 
     async function draw() {
       try {
@@ -94,25 +78,28 @@ function PdfPageCanvas({
         const baseViewport = page.getViewport({ scale: 1, rotation });
         const targetCssWidth = Math.max(260, containerWidth - 36);
         const computedScale = fitWidth
-          ? Math.min(2.2, Math.max(0.45, targetCssWidth / baseViewport.width))
+          ? Math.min(2.0, Math.max(0.45, targetCssWidth / baseViewport.width))
           : scale;
 
         const viewport = page.getViewport({ scale: computedScale, rotation });
-        const canvas = canvasRef.current;
-        if (!canvas || !active) return;
+        const targetCanvas = canvasRef.current;
+        if (!targetCanvas || !active) return;
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        canvas.width = Math.floor(viewport.width * dpr);
-        canvas.height = Math.floor(viewport.height * dpr);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        // Cap mobile DPR at 1.5x to cut texture RAM ~44% while remaining sharp
+        const rawDpr = window.devicePixelRatio || 1;
+        const dpr = containerWidth < 640 ? Math.min(rawDpr, 1.5) : Math.min(rawDpr, 2);
 
-        const ctx = canvas.getContext("2d");
+        targetCanvas.width = Math.floor(viewport.width * dpr);
+        targetCanvas.height = Math.floor(viewport.height * dpr);
+        targetCanvas.style.width = `${Math.floor(viewport.width)}px`;
+        targetCanvas.style.height = `${Math.floor(viewport.height)}px`;
+
+        const ctx = targetCanvas.getContext("2d");
         if (!ctx) return;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
 
         renderTask = page.render({
           canvasContext: ctx,
@@ -123,7 +110,7 @@ function PdfPageCanvas({
         await renderTask.promise;
         if (active) setRendered(true);
       } catch {
-        // Ignore cancelled render tasks during rapid zoom/rotate updates
+        // Ignore cancelled render tasks during rapid zoom/scroll/unmount
       }
     }
 
@@ -137,19 +124,25 @@ function PdfPageCanvas({
           // Ignore cancel error
         }
       }
+      if (canvasForCleanup) {
+        canvasForCleanup.width = 0;
+        canvasForCleanup.height = 0;
+      }
     };
   }, [pdfDoc, pageNumber, scale, rotation, fitWidth, containerWidth]);
 
   return (
     <div
-      ref={wrapperRef}
       data-pdf-page={pageNumber}
       className="relative mx-auto flex flex-col items-center"
     >
-      <div className="relative rounded-md bg-white shadow-[0_10px_30px_rgba(0,0,0,0.42)] ring-1 ring-black/15 overflow-hidden">
+      <div
+        style={!rendered ? { width: `${boxWidth}px`, height: `${boxHeight}px` } : undefined}
+        className="relative rounded-md bg-white shadow-[0_8px_24px_rgba(0,0,0,0.38)] ring-1 ring-black/15 overflow-hidden flex items-center justify-center"
+      >
         {!rendered ? (
-          <div className="w-[min(82vw,680px)] h-[480px] bg-white/95 animate-pulse flex items-center justify-center text-xs font-mono text-neutral-500">
-            Page {pageNumber}...
+          <div className="text-xs font-mono text-neutral-400 select-none">
+            Page {pageNumber}
           </div>
         ) : null}
         <canvas
@@ -161,6 +154,62 @@ function PdfPageCanvas({
         {pageNumber}
       </span>
     </div>
+  );
+}
+
+function PdfPageSlot({
+  pdfDoc,
+  pageNumber,
+  scale,
+  rotation,
+  fitWidth,
+  containerWidth,
+  boxWidth,
+  boxHeight,
+  shouldRender,
+}: {
+  pdfDoc: PdfDocProxyLike;
+  pageNumber: number;
+  scale: number;
+  rotation: number;
+  fitWidth: boolean;
+  containerWidth: number;
+  boxWidth: number;
+  boxHeight: number;
+  shouldRender: boolean;
+}) {
+  if (!shouldRender) {
+    return (
+      <div
+        data-pdf-page={pageNumber}
+        className="relative mx-auto flex flex-col items-center"
+      >
+        <div
+          style={{ width: `${boxWidth}px`, height: `${boxHeight}px` }}
+          className="relative rounded-md bg-white/95 shadow-[0_8px_24px_rgba(0,0,0,0.28)] ring-1 ring-black/10 flex items-center justify-center"
+        >
+          <span className="text-xs font-mono text-neutral-400 select-none">
+            Page {pageNumber}
+          </span>
+        </div>
+        <span className="mt-2 font-mono text-[11px] text-neutral-400 select-none">
+          {pageNumber}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <PdfPageCanvas
+      pdfDoc={pdfDoc}
+      pageNumber={pageNumber}
+      scale={scale}
+      rotation={rotation}
+      fitWidth={fitWidth}
+      containerWidth={containerWidth}
+      boxWidth={boxWidth}
+      boxHeight={boxHeight}
+    />
   );
 }
 
@@ -179,6 +228,7 @@ export function DrivePdfViewer({
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
+  const [baseDims, setBaseDims] = useState<{ w: number; h: number }>({ w: 595, h: 842 });
 
   const [fitWidth, setFitWidth] = useState(true);
   const [scale, setScale] = useState(1.1);
@@ -190,7 +240,7 @@ export function DrivePdfViewer({
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Measure available stage width for responsive Fit-to-Width rendering
+  // Measure available stage width cleanly
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -214,20 +264,26 @@ export function DrivePdfViewer({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  // Load PDF binary via fetch -> pdfjs-dist worker
+  // Load PDF binary via fetch + AbortController -> pdfjs-dist worker
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     let loadedDoc: PdfDocProxyLike | null = null;
+    let loadingTask: { promise: Promise<unknown>; destroy?: () => Promise<void> } | null = null;
 
     async function loadPdf() {
       setLoading(true);
       setError(null);
+      setPdfDoc(null);
       setNumPages(0);
       setCurrentPage(1);
       setPageInput("1");
 
       try {
-        const res = await fetch(fileUrl, { cache: "no-store" });
+        const res = await fetch(fileUrl, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -237,7 +293,7 @@ export function DrivePdfViewer({
         const pdfjsLib = await import("pdfjs-dist");
         pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
-        const loadingTask = pdfjsLib.getDocument({
+        loadingTask = pdfjsLib.getDocument({
           data: new Uint8Array(bytes),
         });
         const doc = (await loadingTask.promise) as unknown as PdfDocProxyLike;
@@ -245,18 +301,30 @@ export function DrivePdfViewer({
           await doc.destroy();
           return;
         }
+
+        try {
+          const p1 = await doc.getPage(1);
+          if (!cancelled) {
+            const vp = p1.getViewport({ scale: 1 });
+            if (vp.width > 0 && vp.height > 0) {
+              setBaseDims({ w: vp.width, h: vp.height });
+            }
+          }
+        } catch {
+          // Keep A4 fallback ratio
+        }
+
         loadedDoc = doc;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
       } catch (err) {
-        if (!cancelled) {
-          const msg = err instanceof Error ? err.message : "Error";
-          setError(
-            locale === "id"
-              ? `Tidak dapat memuat berkas PDF (${msg}). Coba muat ulang atau buka di tab baru.`
-              : `Unable to load PDF file (${msg}). Try reloading or opening in a new tab.`
-          );
-        }
+        if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
+        const msg = err instanceof Error ? err.message : "Error";
+        setError(
+          locale === "id"
+            ? `Tidak dapat memuat berkas PDF (${msg}). Coba muat ulang atau buka di tab baru.`
+            : `Unable to load PDF file (${msg}). Try reloading or opening in a new tab.`
+        );
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -265,16 +333,60 @@ export function DrivePdfViewer({
     void loadPdf();
     return () => {
       cancelled = true;
+      controller.abort();
       if (loadedDoc) {
         void loadedDoc.destroy();
+      } else if (loadingTask?.destroy) {
+        void loadingTask.destroy();
       }
     };
   }, [fileUrl, locale, reloadKey]);
 
-  const handlePageVisible = useCallback((pageNum: number) => {
-    setCurrentPage(pageNum);
-    setPageInput(String(pageNum));
-  }, []);
+  // Single shared IntersectionObserver inside stage to track current visible page
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !pdfDoc || numPages === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let bestPage: number | null = null;
+        let bestRatio = 0;
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
+            const p = Number((entry.target as HTMLElement).dataset.pdfPage);
+            if (Number.isFinite(p)) {
+              bestRatio = entry.intersectionRatio;
+              bestPage = p;
+            }
+          }
+        }
+        if (bestPage !== null && bestRatio >= 0.25) {
+          setCurrentPage(bestPage);
+          setPageInput(String(bestPage));
+        }
+      },
+      { root: stage, threshold: [0.25, 0.5, 0.75] }
+    );
+
+    const nodes = stage.querySelectorAll<HTMLElement>("[data-pdf-page]");
+    nodes.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, [pdfDoc, numPages, reloadKey]);
+
+  const { boxWidth, boxHeight } = useMemo(() => {
+    const isRotated = rotation % 180 !== 0;
+    const rawW = isRotated ? baseDims.h : baseDims.w;
+    const rawH = isRotated ? baseDims.w : baseDims.h;
+    const targetCssWidth = Math.max(260, containerWidth - 36);
+    const computedScale = fitWidth
+      ? Math.min(2.0, Math.max(0.45, targetCssWidth / rawW))
+      : scale;
+    return {
+      boxWidth: Math.floor(rawW * computedScale),
+      boxHeight: Math.floor(rawH * computedScale),
+    };
+  }, [baseDims, rotation, containerWidth, fitWidth, scale]);
 
   function jumpToPage(target: number) {
     if (!numPages) return;
@@ -335,8 +447,8 @@ export function DrivePdfViewer({
         isFullscreen ? "rounded-none h-screen" : ""
       }`}
     >
-      {/* Google Drive-style Top Floating Dark Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-3 bg-[#181a18]/95 border-b border-white/10">
+      {/* Google Drive-style Top Dark Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-3 bg-[#181a18] border-b border-white/10">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#2a3f34] text-[#9cd1b5] shrink-0">
             <PdfIcon className="w-5 h-5" />
@@ -358,41 +470,35 @@ export function DrivePdfViewer({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.92 }}
-            transition={SPRING_SNAPPY}
             onClick={() => setRotation((r) => (r + 90) % 360)}
             title={locale === "id" ? "Putar 90 derajat" : "Rotate 90 deg"}
             aria-label={locale === "id" ? "Putar halaman" : "Rotate page"}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full text-neutral-200 hover:bg-white/12 transition-[background-color] duration-150 cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full text-neutral-200 hover:bg-white/12 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <RotateIcon className="w-4 h-4" />
-          </motion.button>
+          </button>
 
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.92 }}
-            transition={SPRING_SNAPPY}
             onClick={handlePrint}
             title={locale === "id" ? "Cetak / Buka PDF" : "Print / Open PDF"}
             aria-label={locale === "id" ? "Cetak PDF" : "Print PDF"}
-            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full text-neutral-200 hover:bg-white/12 transition-[background-color] duration-150 cursor-pointer"
+            className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-full text-neutral-200 hover:bg-white/12 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <PrintIcon className="w-4 h-4" />
-          </motion.button>
+          </button>
 
-          <motion.button
+          <button
             type="button"
-            whileTap={{ scale: 0.92 }}
-            transition={SPRING_SNAPPY}
             onClick={handleToggleFullscreen}
             title={locale === "id" ? "Layar Penuh" : "Fullscreen"}
             aria-label={locale === "id" ? "Layar penuh" : "Toggle fullscreen"}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full text-neutral-200 hover:bg-white/12 transition-[background-color] duration-150 cursor-pointer"
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full text-neutral-200 hover:bg-white/12 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer"
           >
             <FullscreenIcon className="w-4 h-4" />
-          </motion.button>
+          </button>
 
           <a
             href={fileUrl}
@@ -408,7 +514,7 @@ export function DrivePdfViewer({
           <a
             href={downloadUrl}
             onClick={onDownloadClick}
-            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full bg-[#9cd1b5] text-[#053220] text-xs font-semibold hover:bg-[#b5e1c9] transition-[background-color] duration-150 ml-1"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full bg-[#9cd1b5] text-[#053220] text-xs font-semibold hover:bg-[#b5e1c9] active:scale-95 transition-[background-color,transform] duration-150 ml-1"
           >
             <DownloadIcon className="w-4 h-4" />
             <span className="hidden sm:inline">
@@ -418,12 +524,12 @@ export function DrivePdfViewer({
         </div>
       </div>
 
-      {/* Scrollable Google Drive Canvas Stage */}
+      {/* Scrollable Google Drive Canvas Stage (Windowed Virtual Rendering) */}
       <div
         ref={stageRef}
         data-lenis-prevent
-        className={`relative flex-1 overflow-auto px-3 sm:px-6 pt-5 pb-20 bg-[#232624] ${
-          isFullscreen ? "h-full" : "h-[520px] sm:h-[680px]"
+        className={`relative overflow-auto px-3 sm:px-6 pt-5 pb-20 bg-[#232624] ${
+          isFullscreen ? "flex-1 min-h-0" : "h-[520px] sm:h-[680px] shrink-0"
         }`}
       >
         {loading ? (
@@ -463,18 +569,23 @@ export function DrivePdfViewer({
           </div>
         ) : pdfDoc ? (
           <div className="flex flex-col gap-5 items-center">
-            {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => (
-              <PdfPageCanvas
-                key={`${pageNum}-${reloadKey}`}
-                pdfDoc={pdfDoc}
-                pageNumber={pageNum}
-                scale={scale}
-                rotation={rotation}
-                fitWidth={fitWidth}
-                containerWidth={containerWidth}
-                onVisible={handlePageVisible}
-              />
-            ))}
+            {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => {
+              const isNearActive = Math.abs(pageNum - currentPage) <= BUFFER_RADIUS;
+              return (
+                <PdfPageSlot
+                  key={`${pageNum}-${reloadKey}`}
+                  pdfDoc={pdfDoc}
+                  pageNumber={pageNum}
+                  scale={scale}
+                  rotation={rotation}
+                  fitWidth={fitWidth}
+                  containerWidth={containerWidth}
+                  boxWidth={boxWidth}
+                  boxHeight={boxHeight}
+                  shouldRender={isNearActive}
+                />
+              );
+            })}
           </div>
         ) : null}
       </div>
@@ -482,19 +593,16 @@ export function DrivePdfViewer({
       {/* Signature Google Drive Floating Bottom Pill */}
       {numPages > 0 && !loading && !error ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3">
-          <div className="pointer-events-auto inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#151816]/92 backdrop-blur-md border border-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.45)] text-xs text-neutral-100">
-            {/* Page Prev / Jump / Next */}
-            <motion.button
+          <div className="pointer-events-auto inline-flex items-center gap-1 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-[#151816]/96 border border-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.45)] text-xs text-neutral-100">
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={SPRING_SNAPPY}
               disabled={currentPage <= 1}
               onClick={() => jumpToPage(currentPage - 1)}
               aria-label={locale === "id" ? "Halaman sebelumnya" : "Previous page"}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 disabled:opacity-35 transition-[background-color] duration-150 cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 disabled:opacity-35 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronLeftIcon className="w-4 h-4" />
-            </motion.button>
+            </button>
 
             <form
               onSubmit={(e) => {
@@ -520,31 +628,26 @@ export function DrivePdfViewer({
               <span className="text-neutral-400">/ {numPages}</span>
             </form>
 
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={SPRING_SNAPPY}
               disabled={currentPage >= numPages}
               onClick={() => jumpToPage(currentPage + 1)}
               aria-label={locale === "id" ? "Halaman berikutnya" : "Next page"}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 disabled:opacity-35 transition-[background-color] duration-150 cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 disabled:opacity-35 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronRightIcon className="w-4 h-4" />
-            </motion.button>
+            </button>
 
             <span className="h-4 w-px bg-white/15 mx-0.5" aria-hidden="true" />
 
-            {/* Zoom Controls */}
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={SPRING_SNAPPY}
               onClick={handleZoomOut}
               aria-label={locale === "id" ? "Perkecil" : "Zoom out"}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 transition-[background-color] duration-150 cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer"
             >
               <ZoomOutIcon className="w-4 h-4" />
-            </motion.button>
+            </button>
 
             <button
               type="button"
@@ -558,16 +661,14 @@ export function DrivePdfViewer({
               {displayZoomLabel}
             </button>
 
-            <motion.button
+            <button
               type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={SPRING_SNAPPY}
               onClick={handleZoomIn}
               aria-label={locale === "id" ? "Perbesar" : "Zoom in"}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 transition-[background-color] duration-150 cursor-pointer"
+              className="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-white/12 active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer"
             >
               <ZoomInIcon className="w-4 h-4" />
-            </motion.button>
+            </button>
           </div>
         </div>
       ) : null}

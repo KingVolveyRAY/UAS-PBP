@@ -1,3 +1,4 @@
+import { cache } from "react";
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
@@ -59,28 +60,33 @@ export interface SessionUser {
   isActive: boolean;
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
   const payload = verifySessionToken(token);
   if (!payload) return null;
 
-  const user = await prisma.user.findUnique({
-    where: { id: payload.uid },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      programStudi: true,
-      isActive: true,
-    },
-  });
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.uid },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        programStudi: true,
+        isActive: true,
+      },
+    });
 
-  if (!user || !user.isActive) return null;
-  return user;
-}
+    if (!user || !user.isActive) return null;
+    return user;
+  } catch (err) {
+    console.error("getSessionUser DB error:", err);
+    return null;
+  }
+});
 
 export async function setSessionCookie(userId: string) {
   const cookieStore = await cookies();

@@ -47,13 +47,13 @@ Aplikasi ini dikembangkan untuk memenuhi **Proyek Akhir Mata Kuliah Pemrograman 
 
 | Lapisan | Teknologi | Peran |
 | :--- | :--- | :--- |
-| **Framework Fullstack** | Next.js 16 (App Router) + React 19 + TypeScript | SSR/Dynamic routes dan REST API Route Handlers |
+| **Framework Fullstack** | Next.js 16 (App Router) + React 19 + TypeScript | Prerender statis untuk `/auth`, `/library`, `/manage`, `/admin`, `staleTimes` client cache, dan region Vercel `sin1` |
 | **Styling & Sistem Desain** | Tailwind CSS v4 + Material You Tonal Tokens | Palet *Warm Sage & Terracotta Academic* (Mode Terang & Mode Gelap) |
 | **Tipografi** | `Newsreader`, `Plus Jakarta Sans`, `JetBrains Mono` | Judul editorial ilmiah, teks UI responsif, dan kode metadata |
-| **Animasi Scroll & Judul** | GSAP + ScrollTrigger (`@gsap/react`) | Animasi kemunculan judul **per kata** saat halaman digulir |
-| **Animasi Kartu & Interaksi** | Motion (`motion/react`) | Transisi masuk kartu, *hover lift*, `layoutId` shared pills, dan `AnimatePresence` |
-| **Smooth Scrolling** | Lenis (`lenis`) | Guliran halus tersinkronisasi `gsap.ticker` dengan *reduced-motion guard* |
-| **Pembaca PDF Interaktif** | Mozilla PDF.js (`pdfjs-dist`) | Rendering halaman PDF ke canvas HiDPI bergaya Google Drive dengan worker lokal |
+| **Animasi Scroll & Judul** | GSAP + ScrollTrigger (`@gsap/react`) | Animasi kemunculan judul **per kata** saat halaman digulir dengan pembersihan `will-change` otomatis |
+| **Animasi Kartu & Interaksi** | Motion `LazyMotion` (`domAnimation`) + GPU CSS | Transisi kartu ringan, *hover lift*, dialog `AnimatePresence`, dan umpan balik sentuh cepat di ponsel |
+| **Smooth Scrolling** | Lenis (`lenis`) | Guliran halus desktop tersinkronisasi `gsap.ticker` (dengan *reduced-motion* & *touch-device guard*) |
+| **Pembaca PDF Interaktif** | Mozilla PDF.js (`pdfjs-dist`) | Rendering halaman PDF tervirtualisasi (*windowed canvas*) bergaya Google Drive agar hemat memori di HP |
 | **ORM & Basis Data Cloud** | Prisma ORM 6 + Neon Serverless PostgreSQL | 8 model relasional (`User`, `Document`, `DocumentFile`, `Bookmark`, `Rating`, `Comment`, `AccessHistory`, `PasswordResetToken`) |
 | **Keamanan Sesi** | `bcryptjs` + Node `crypto` HMAC-SHA256 / SHA-256 | Hashing kata sandi, token reset 6 digit, dan cookie sesi `HttpOnly` |
 

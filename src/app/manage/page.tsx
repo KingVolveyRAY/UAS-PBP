@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import {
   DOCUMENT_CATEGORIES,
   FST_PROGRAMS,
@@ -16,10 +16,10 @@ import { WordRevealHeading } from "@/components/WordRevealHeading";
 import { TeamFooter } from "@/components/TeamFooter";
 
 export default function ManagePage() {
-  const { locale, user, t } = useApp();
+  const { locale, user, authReady, t } = useApp();
 
   const [docs, setDocs] = useState<DocumentCardItem[]>([]);
-  const [loading, setLoading] = useState(Boolean(user));
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Form state
@@ -63,36 +63,37 @@ export default function ManagePage() {
   }, [user, t.states.errorTitle]);
 
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
+    if (!authReady || !user) return;
+    const controller = new AbortController();
     const scopeQuery = user.role === "ADMIN" ? "&scope=all" : "";
     fetch(`/api/documents?mine=true&limit=24${scopeQuery}`, {
       cache: "no-store",
+      signal: controller.signal,
     })
       .then((res) => {
         if (!res.ok) throw new Error("Failed");
         return res.json() as Promise<{ items: DocumentCardItem[] }>;
       })
       .then((json) => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setDocs(json.items);
           setLoadError(null);
         }
       })
-      .catch(() => {
-        if (!cancelled) setLoadError(t.states.errorTitle);
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        if (!controller.signal.aborted) setLoadError(t.states.errorTitle);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, t.states.errorTitle]);
+    return () => controller.abort();
+  }, [authReady, user, t.states.errorTitle]);
 
   useEffect(() => {
+    if (!deleteTarget) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && deleteTarget) {
+      if (e.key === "Escape") {
         setDeleteTarget(null);
       }
     }
@@ -209,13 +210,23 @@ export default function ManagePage() {
           </p>
         </header>
 
-        {!user ? (
+        {!authReady ? (
+          <div className="space-y-3">
+            {[0, 1, 2].map((s) => (
+              <div
+                key={s}
+                className="h-32 rounded-[20px] bg-[var(--md-surface-container)] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : !user ? (
           <div className="rounded-[24px] bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-8 text-center max-w-xl">
             <p className="text-base text-[var(--md-on-surface-variant)] mb-5">
               {t.auth.loginSubtitle}
             </p>
             <Link
               href="/auth"
+              prefetch={false}
               className="inline-flex items-center min-h-[46px] px-6 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold"
             >
               {t.nav.login}
@@ -381,7 +392,7 @@ export default function ManagePage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-1 min-h-[46px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 disabled:opacity-50 cursor-pointer"
+                    className="flex-1 min-h-[46px] px-5 rounded-full bg-[var(--md-primary)] text-[var(--md-on-primary)] text-sm font-semibold hover:opacity-92 active:scale-[0.98] disabled:opacity-50 transition-[opacity,transform] duration-150 cursor-pointer"
                   >
                     {submitting
                       ? "..."
@@ -393,7 +404,7 @@ export default function ManagePage() {
                     <button
                       type="button"
                       onClick={resetForm}
-                      className="min-h-[46px] px-5 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] text-sm font-semibold cursor-pointer"
+                      className="min-h-[46px] px-5 rounded-full bg-[var(--md-surface-container)] hover:bg-[var(--md-surface-high)] text-sm font-semibold active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer"
                     >
                       {t.manage.cancelEdit}
                     </button>
@@ -432,7 +443,7 @@ export default function ManagePage() {
                   <span>{loadError}</span>
                   <button
                     type="button"
-                    onClick={fetchManagedDocs}
+                    onClick={() => void fetchManagedDocs()}
                     className="min-h-[40px] px-4 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-xs font-semibold cursor-pointer"
                   >
                     {t.states.retry}
@@ -446,14 +457,10 @@ export default function ManagePage() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {docs.map((doc, idx) => (
-                    <motion.article
+                  {docs.map((doc) => (
+                    <article
                       key={doc.id}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      whileHover={{ y: -2 }}
-                      transition={{ type: "spring", stiffness: 360, damping: 28, delay: Math.min(idx * 0.035, 0.2) }}
-                      className="rounded-[20px] bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 md-card-interactive transition-[background-color,box-shadow] duration-200"
+                      className="rounded-[20px] bg-[var(--md-surface-low)] hover:bg-[var(--md-surface-container)] border border-[var(--md-outline-variant)]/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 md-card-interactive hover:-translate-y-0.5 transition-[transform,background-color,box-shadow] duration-150"
                     >
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -469,6 +476,7 @@ export default function ManagePage() {
                         </div>
                         <Link
                           href={`/documents/${doc.id}`}
+                          prefetch={false}
                           className="font-serif text-lg font-semibold text-[var(--md-on-surface)] hover:text-[var(--md-primary)] transition-colors"
                         >
                           {doc.title}
@@ -482,19 +490,19 @@ export default function ManagePage() {
                         <button
                           type="button"
                           onClick={() => startEdit(doc)}
-                          className="min-h-[44px] px-4 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold hover:opacity-90 cursor-pointer"
+                          className="min-h-[44px] px-4 rounded-full bg-[var(--md-secondary-container)] text-[var(--md-on-secondary-container)] text-xs font-semibold hover:opacity-90 active:scale-95 transition-[opacity,transform] duration-150 cursor-pointer"
                         >
                           {t.manage.editBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(doc)}
-                          className="min-h-[44px] px-4 rounded-full bg-[var(--md-error-container)] text-[var(--md-on-error-container)] text-xs font-semibold hover:opacity-90 cursor-pointer"
+                          className="min-h-[44px] px-4 rounded-full bg-[var(--md-error-container)] text-[var(--md-on-error-container)] text-xs font-semibold hover:opacity-90 active:scale-95 transition-[opacity,transform] duration-150 cursor-pointer"
                         >
                           {t.manage.deleteBtn}
                         </button>
                       </div>
-                    </motion.article>
+                    </article>
                   ))}
                 </div>
               )}
@@ -503,26 +511,26 @@ export default function ManagePage() {
         )}
       </main>
 
-      {/* Accessible Delete Confirmation Modal with AnimatePresence */}
+      {/* Accessible Delete Confirmation Modal */}
       <AnimatePresence>
         {deleteTarget ? (
-          <motion.div
+          <m.div
             key="delete-modal-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
+            transition={{ duration: 0.15 }}
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-dialog-title"
             data-lenis-prevent
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
             onClick={() => setDeleteTarget(null)}
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            <m.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              exit={{ opacity: 0, scale: 0.96, y: 6 }}
               transition={{ type: "spring", stiffness: 380, damping: 28 }}
               className="w-full max-w-md rounded-[28px] bg-[var(--md-surface)] border border-[var(--md-outline-variant)] p-6 md-elevation-2"
               onClick={(e) => e.stopPropagation()}
@@ -540,7 +548,7 @@ export default function ManagePage() {
                 <button
                   type="button"
                   onClick={() => setDeleteTarget(null)}
-                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-surface-container)] text-sm font-semibold cursor-pointer"
+                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-surface-container)] text-sm font-semibold active:scale-95 transition-transform duration-150 cursor-pointer"
                 >
                   {t.manage.cancelEdit}
                 </button>
@@ -548,13 +556,13 @@ export default function ManagePage() {
                   type="button"
                   disabled={deleting}
                   onClick={confirmDeleteDoc}
-                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                  className="min-h-[44px] px-5 rounded-full bg-[var(--md-error)] text-[var(--md-on-error)] text-sm font-semibold disabled:opacity-50 active:scale-95 transition-transform duration-150 cursor-pointer"
                 >
                   {deleting ? "..." : t.manage.deleteBtn}
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </m.div>
+          </m.div>
         ) : null}
       </AnimatePresence>
 
