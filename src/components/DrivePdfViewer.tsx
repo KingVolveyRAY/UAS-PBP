@@ -1,6 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type {
+  PDFDocumentLoadingTask,
+  PDFDocumentProxy,
+  RenderTask,
+} from "pdfjs-dist";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -24,22 +29,6 @@ interface DrivePdfViewerProps {
   onDownloadClick?: () => void;
 }
 
-interface PdfDocProxyLike {
-  numPages: number;
-  getPage: (pageNum: number) => Promise<{
-    getViewport: (params: { scale: number; rotation?: number }) => {
-      width: number;
-      height: number;
-    };
-    render: (params: {
-      canvasContext: CanvasRenderingContext2D;
-      viewport: { width: number; height: number };
-      transform?: number[];
-    }) => { promise: Promise<void>; cancel: () => void };
-  }>;
-  destroy: () => Promise<void>;
-}
-
 const ZOOM_STEPS = [0.6, 0.75, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0];
 const BUFFER_RADIUS = 2; // Render currentPage +/- 2 pages (max 5 canvases in GPU memory)
 
@@ -53,7 +42,7 @@ function PdfPageCanvas({
   boxWidth,
   boxHeight,
 }: {
-  pdfDoc: PdfDocProxyLike;
+  pdfDoc: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
   rotation: number;
@@ -67,7 +56,7 @@ function PdfPageCanvas({
 
   useEffect(() => {
     let active = true;
-    let renderTask: { promise: Promise<void>; cancel: () => void } | null = null;
+    let renderTask: RenderTask | null = null;
     const canvasForCleanup = canvasRef.current;
 
     async function draw() {
@@ -102,7 +91,7 @@ function PdfPageCanvas({
         ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
 
         renderTask = page.render({
-          canvasContext: ctx,
+          canvas: targetCanvas,
           viewport,
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
         });
@@ -117,16 +106,18 @@ function PdfPageCanvas({
     void draw();
     return () => {
       active = false;
-      if (renderTask) {
-        try {
-          renderTask.cancel();
-        } catch {
-          // Ignore cancel error
-        }
+      try {
+        renderTask?.cancel();
+      } catch {
+        // Ignore cancel error
       }
       if (canvasForCleanup) {
-        canvasForCleanup.width = 0;
-        canvasForCleanup.height = 0;
+        try {
+          canvasForCleanup.width = 0;
+          canvasForCleanup.height = 0;
+        } catch {
+          // Ignore cleanup error
+        }
       }
     };
   }, [pdfDoc, pageNumber, scale, rotation, fitWidth, containerWidth]);
@@ -168,7 +159,7 @@ function PdfPageSlot({
   boxHeight,
   shouldRender,
 }: {
-  pdfDoc: PdfDocProxyLike;
+  pdfDoc: PDFDocumentProxy;
   pageNumber: number;
   scale: number;
   rotation: number;
@@ -224,7 +215,7 @@ export function DrivePdfViewer({
   const viewerShellRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const [pdfDoc, setPdfDoc] = useState<PdfDocProxyLike | null>(null);
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
@@ -268,8 +259,7 @@ export function DrivePdfViewer({
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
-    let loadedDoc: PdfDocProxyLike | null = null;
-    let loadingTask: { promise: Promise<unknown>; destroy?: () => Promise<void> } | null = null;
+    let loadingTask: PDFDocumentLoadingTask | null = null;
 
     async function loadPdf() {
       setLoading(true);
@@ -296,9 +286,9 @@ export function DrivePdfViewer({
         loadingTask = pdfjsLib.getDocument({
           data: new Uint8Array(bytes),
         });
-        const doc = (await loadingTask.promise) as unknown as PdfDocProxyLike;
+        const doc = await loadingTask.promise;
         if (cancelled) {
-          await doc.destroy();
+          await loadingTask.destroy().catch(() => {});
           return;
         }
 
@@ -314,9 +304,10 @@ export function DrivePdfViewer({
           // Keep A4 fallback ratio
         }
 
-        loadedDoc = doc;
-        setPdfDoc(doc);
-        setNumPages(doc.numPages);
+        if (!cancelled) {
+          setPdfDoc(doc);
+          setNumPages(doc.numPages);
+        }
       } catch (err) {
         if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
         const msg = err instanceof Error ? err.message : "Error";
@@ -334,10 +325,8 @@ export function DrivePdfViewer({
     return () => {
       cancelled = true;
       controller.abort();
-      if (loadedDoc) {
-        void loadedDoc.destroy();
-      } else if (loadingTask?.destroy) {
-        void loadingTask.destroy();
+      if (loadingTask && typeof loadingTask.destroy === "function") {
+        void loadingTask.destroy().catch(() => {});
       }
     };
   }, [fileUrl, locale, reloadKey]);
